@@ -4092,6 +4092,115 @@ export function markDeliveriesSkipped(
     .run(userId, channelId, ...dealIds);
 }
 
+/** 按投递记录 id 批量标记为跳过（AI 判定与他人已推内容重复时使用）。 */
+export function markDeliveriesSkippedByIds(ids: number[], reason = ''): number {
+  if (ids.length === 0) return 0;
+  return getDb()
+    .prepare(
+      `UPDATE deliveries SET status = 'skipped', error = ?
+       WHERE status = 'pending'
+         AND id IN (${ids.map(() => '?').join(', ')})`,
+    )
+    .run(reason, ...ids).changes;
+}
+
+/** 入库判重候选池：最近 N 天入库条目的标题与链接。 */
+export function listRecentDealTitles(
+  days = 7,
+  limit = 400,
+): { id: number; title: string; link: string; source: string }[] {
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  return getDb()
+    .prepare(
+      `SELECT id, title, link, source FROM deals
+       WHERE COALESCE(NULLIF(first_seen_at, ''), last_seen_at) >= ?
+       ORDER BY id DESC
+       LIMIT ?`,
+    )
+    .all(since, limit) as {
+    id: number;
+    title: string;
+    link: string;
+    source: string;
+  }[];
+}
+
+/** 从一批链接里挑出库里已经存在的，用于跳过重复判定的条目。 */
+export function pickExistingLinks(links: string[]): Set<string> {
+  const existing = new Set<string>();
+  if (links.length === 0) return existing;
+  const stmt = getDb().prepare('SELECT 1 AS hit FROM deals WHERE link = ?');
+  for (const link of links) {
+    if (stmt.get(link)) existing.add(link);
+  }
+  return existing;
+}
+
+/**
+ * 按「规范化标题」精确召回同标题的既有条目。
+ * 小红书/微博这类来源经常把同一条优惠换个账号再发一次，标题一字不差、链接不同，
+ * 光靠最近的候选池容易漏掉，这里按标题精确匹配补一轮候选。
+ */
+export function pickDealsByTitle(
+  titles: string[],
+  limitPerTitle = 2,
+  days = 7,
+): { id: number; title: string }[] {
+  const seen = new Set<string>();
+  const keys: string[] = [];
+  for (const title of titles) {
+    const key = title.replace(/[\s\u3000]+/g, '').toLowerCase();
+    if (key.length < 6 || seen.has(key)) continue;
+    seen.add(key);
+    keys.push(key);
+  }
+  if (keys.length === 0) return [];
+
+  const stmt = getDb().prepare(
+    `SELECT id, title FROM deals
+     WHERE lower(replace(replace(title, ' ', ''), char(12288), '')) = ?
+       AND COALESCE(NULLIF(first_seen_at, ''), last_seen_at) >= ?
+     ORDER BY id DESC
+     LIMIT ?`,
+  );
+
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const matches: { id: number; title: string }[] = [];
+  const ids = new Set<number>();
+  for (const key of keys) {
+    const rows = stmt.all(key, since, limitPerTitle) as {
+      id: number;
+      title: string;
+    }[];
+    for (const row of rows) {
+      if (ids.has(row.id)) continue;
+      ids.add(row.id);
+      matches.push(row);
+    }
+  }
+  return matches;
+}
+
+/** 某个用户近 N 天已经推送过的条目标题，作为推送前复核的历史上下文。 */
+export function listRecentDeliveredTitles(
+  userId: number,
+  days = 7,
+  limit = 200,
+): string[] {
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const rows = getDb()
+    .prepare(
+      `SELECT COALESCE(NULLIF(TRIM(deals.ai_title), ''), deals.title) AS title
+       FROM deliveries d
+       JOIN deals ON deals.id = d.deal_id
+       WHERE d.user_id = ? AND d.status = 'sent' AND d.sent_at >= ?
+       ORDER BY d.id DESC
+       LIMIT ?`,
+    )
+    .all(userId, since, limit) as { title: string }[];
+  return rows.map((row) => row.title).filter(Boolean);
+}
+
 export function skipUserPendingDeliveries(userId: number): void {
   getDb()
     .prepare(

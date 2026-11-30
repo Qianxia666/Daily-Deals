@@ -9,6 +9,7 @@ import {
   listTodayDealsForDigest,
   markDeliveriesDigested,
   markDeliveriesSkipped,
+  markDeliveriesSkippedByIds,
   markDeliveryFailed,
   markDeliverySent,
   markDigestFailed,
@@ -21,6 +22,7 @@ import {
   type SiteDigestDeal,
 } from './db';
 import { sendNotification, type NotifyItem, type NotifyTarget } from './notify';
+import { filterPushDuplicates } from './ai-dedupe';
 import { ensurePublicDigest, refreshPublicDigest } from './digest';
 import {
   getAccountLimits,
@@ -125,7 +127,28 @@ export async function deliverPending(): Promise<void> {
     // 消息已发出但状态写库失败时，避免下一轮重复推送；此处仅重试标记。
     const sentButUnmarked = sentButUnmarkedSet();
 
+    // 发之前先用 AI 复核一遍：同一活动换个来源命中同一订阅时，这里会拦下来。
+    let skipIds = new Set<number>();
+    try {
+      const review = await filterPushDuplicates(pending);
+      skipIds = review.skipIds;
+      if (skipIds.size > 0) {
+        markDeliveriesSkippedByIds(
+          [...skipIds],
+          'AI 判定与已推送内容重复，已跳过',
+        );
+        console.log(`[delivery] AI 复核跳过 ${skipIds.size} 条重复投递`);
+      }
+    } catch (error) {
+      console.warn(
+        `[delivery] 推送前复核失败，本轮按原逻辑推送：${
+          error instanceof Error ? error.message : error
+        }`,
+      );
+    }
+
     for (const item of pending) {
+      if (skipIds.has(item.id)) continue;
       if (sentButUnmarked.has(item.id)) {
         try {
           markDeliverySent(item.id);

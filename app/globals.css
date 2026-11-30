@@ -302,6 +302,12 @@
     background-color: rgb(14 165 233 / 0.1);
   }
 
+  /* 「用一句话添加来源」卡片：浅色下是淡天蓝，深色下必须调暗，
+     否则 40% 的亮蓝叠在深底上会显示成一块刺眼的色块。 */
+  [class~='bg-sky-50/40'] {
+    background-color: rgb(14 165 233 / 0.08);
+  }
+
   [class~='border-amber-100'],
   [class~='border-amber-200'] {
     border-color: rgb(251 191 36 / 0.32);

@@ -15,6 +15,7 @@ import {
 } from './db';
 import { fetchSource } from './fetchers';
 import { describeFetchError } from './http';
+import { filterIngestDuplicates } from './ai-dedupe';
 import {
   enrichPendingDeals,
   expandKeywordsWithAi,
@@ -126,6 +127,30 @@ export async function runFetchRound(sourceIds?: string[]): Promise<void> {
     );
     const statuses: SourceRunStatus[] = [];
 
+    // 入库前做一次跨来源 AI 判重：同一活动被多个来源转发时只保留最先出现的一条。
+    const incoming = outcomes
+      .filter((outcome) => outcome.status.ok)
+      .flatMap((outcome) => outcome.deals);
+    let keepLinks: Set<string> | null = null;
+    if (incoming.length > 0) {
+      try {
+        const { keep, dropped } = await filterIngestDuplicates(incoming);
+        if (dropped.length > 0) {
+          keepLinks = new Set(keep.map((deal) => deal.link));
+          for (const item of dropped.slice(0, 5)) {
+            console.log(
+              `[dedupe] 跳过重复条目（${item.source}）：${item.title} — ${item.reason || item.dupOf}`,
+            );
+          }
+        }
+      } catch (error) {
+        console.warn(
+          '[dedupe] 入库判重失败，本轮按原逻辑全部入库：',
+          error instanceof Error ? error.message : error,
+        );
+      }
+    }
+
     for (const outcome of outcomes) {
       if (!outcome.status.ok) {
         statuses.push(outcome.status);
@@ -133,7 +158,10 @@ export async function runFetchRound(sourceIds?: string[]): Promise<void> {
       }
 
       try {
-        upsertDeals(outcome.deals);
+        const deals = keepLinks
+          ? outcome.deals.filter((deal) => keepLinks.has(deal.link))
+          : outcome.deals;
+        upsertDeals(deals);
         statuses.push(outcome.status);
       } catch (error) {
         statuses.push({

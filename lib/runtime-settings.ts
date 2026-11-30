@@ -631,6 +631,84 @@ const FIELDS: RuntimeFieldDef[] = [
     max: 300000,
   },
   {
+    key: 'DEDUPE_AI_ENABLED',
+    label: '入库前 AI 判重',
+    group: 'AI 判重',
+    description:
+      '开启后，新抓到的条目在写库前先交给 AI 判断是否与已有条目重复（不同来源转发同一活动的情况）。关闭则按链接去重，逻辑同旧版。',
+    type: 'select',
+    defaultValue: 'true',
+    options: [
+      { value: 'true', label: '开启' },
+      { value: 'false', label: '关闭' },
+    ],
+  },
+  {
+    key: 'DEDUPE_AI_BATCH_SIZE',
+    label: '入库判重每批条数',
+    group: 'AI 判重',
+    description:
+      '一次请求交给模型多少条新条目，默认 100。条数越大单次耗时与 token 越高，判错概率也会上升；建议 50–150。',
+    type: 'number',
+    defaultValue: '100',
+    min: 10,
+    max: 500,
+  },
+  {
+    key: 'DEDUPE_AI_CANDIDATE_LIMIT',
+    label: '判重候选池条数',
+    group: 'AI 判重',
+    description:
+      '每次判重时附带多少条最近入库的标题作为比对池，默认 300。越大越不容易漏判，但请求更慢更贵。',
+    type: 'number',
+    defaultValue: '300',
+    min: 50,
+    max: 800,
+  },
+  {
+    key: 'DEDUPE_AI_PUSH_ENABLED',
+    label: '推送前 AI 复核',
+    group: 'AI 判重',
+    description:
+      '开启后，命中订阅的条目在发消息前先由 AI 复核一遍：与本人近期已推内容重复的不再发送，避免同一活动换个来源又推一次。关闭则命中即推。',
+    type: 'select',
+    defaultValue: 'true',
+    options: [
+      { value: 'true', label: '开启' },
+      { value: 'false', label: '关闭' },
+    ],
+  },
+  {
+    key: 'DEDUPE_AI_PUSH_BATCH_SIZE',
+    label: '推送复核每批条数',
+    group: 'AI 判重',
+    description:
+      '推送前一次交给模型多少条候选，默认 50。推送对延迟敏感，建议 20–60。',
+    type: 'number',
+    defaultValue: '50',
+    min: 5,
+    max: 200,
+  },
+  {
+    key: 'DEDUPE_AI_MODEL',
+    label: '判重专用模型',
+    group: 'AI 判重',
+    description:
+      '留空则沿用上面的全局模型（LLM_MODEL）。判重只需要稳定输出 JSON，用小模型更省钱。',
+    type: 'text',
+    defaultValue: '',
+  },
+  {
+    key: 'DEDUPE_AI_TIMEOUT_MS',
+    label: '判重请求超时（毫秒）',
+    group: 'AI 判重',
+    description: '单批判重的超时，默认 90000。超时会按失败处理，不阻断抓取与推送。',
+    type: 'number',
+    defaultValue: '90000',
+    min: 10000,
+    max: 300000,
+  },
+  {
     key: 'SITE_LABEL',
     label: '顶部英文标识',
     group: '站点显示',
@@ -1369,9 +1447,40 @@ export function getResinSettings(): ResinSettings {
   };
 }
 
+export interface DedupeSettings {
+  /** 入库前是否用 AI 判重。 */
+  ingestEnabled: boolean;
+  /** 入库判重每批条数。 */
+  ingestBatchSize: number;
+  /** 推送前是否用 AI 复核。 */
+  pushEnabled: boolean;
+  /** 推送复核每批条数。 */
+  pushBatchSize: number;
+  /** 判重专用模型；留空跟随全局 LLM_MODEL。 */
+  model: string;
+  /** 单批判重超时。 */
+  timeoutMs: number;
+}
+
+/** AI 判重（入库 + 推送）相关配置。 */
+export function getDedupeSettings(): DedupeSettings {
+  return {
+    ingestEnabled: getRuntimeBool('DEDUPE_AI_ENABLED', true),
+    ingestBatchSize: getRuntimeEnvNumber('DEDUPE_AI_BATCH_SIZE', 100, 10, 500),
+    pushEnabled: getRuntimeBool('DEDUPE_AI_PUSH_ENABLED', true),
+    pushBatchSize: getRuntimeEnvNumber('DEDUPE_AI_PUSH_BATCH_SIZE', 50, 5, 200),
+    model: getRuntimeEnv('DEDUPE_AI_MODEL', '').trim(),
+    timeoutMs: getRuntimeEnvNumber(
+      'DEDUPE_AI_TIMEOUT_MS',
+      90_000,
+      10_000,
+      300_000,
+    ),
+  };
+}
+
 /** 全局刷新间隔（分钟）。 */
-export function getGlobalIntervalMinutes(): number {
-  return getRuntimeEnvNumber('FETCH_INTERVAL_MINUTES', 120, 5, 1440);
+export function getGlobalIntervalMinutes(): number {  return getRuntimeEnvNumber('FETCH_INTERVAL_MINUTES', 120, 5, 1440);
 }
 
 /** AI 搜索默认时间范围（天）。 */
