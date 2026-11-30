@@ -32,6 +32,7 @@
 - [SEO 与公开输出](#seo-与公开输出)
 - [管理后台](#管理后台)
 - [数据来源](#数据来源)
+- [国内访问：Resin 代理池](#国内访问resin-代理池)
 - [数据、备份与安全](#数据备份与安全)
 - [API](#api)
 - [本地开发](#本地开发)
@@ -52,6 +53,8 @@
 - **标签直达**：卡片上的品类标签可点击，点击后按标签筛选站内优惠；地址栏同步 `?tag=`，支持刷新、分享与前进后退。
 - **本地状态**：收藏与筛选条件只保存在当前浏览器，不上传服务端，不影响其他用户。
 - **运维能力**：全屏加载动画、ETag 304、搜索与登录限流、SQLite 自动备份、来源失败多渠道告警。
+- **国内访问**：可选接入 [Resin](https://github.com/Resinat/Resin) 代理池，被墙的来源自动换出口重试，国内来源继续直连；支持按来源单独强制走代理或强制直连。
+- **一句话加来源**：在后台用自然语言描述站点，AI 解析名称/地址/刷新间隔，自动探测可用的 RSS；没有订阅就改用 AI 抽取页面列表，全过程有分步进度。
 - **账号与订阅**：可开关注册、邀请码、每日 AI 搜索配额；登录后可创建关键词订阅，按可信度打分匹配后推送到自己的飞书 / 企业微信 / 钉钉 / Bark 机器人。
 - **推送节流与汇总**：每用户每日推送条数上限，超出部分合并为一条摘要；另有全站每日汇总，不占个人额度。
 - **SEO 输出**：服务端渲染的标签落地页、动态 `sitemap.xml`、RSS（`/feed.xml` 与 `/rss.xml`）、每页自指 canonical 与过期页 `noindex`。
@@ -162,7 +165,13 @@ docker compose logs -f app
 | `ACCOUNT_DAILY_PUSH_LIMIT` | `20` | 每个用户每天最多收到多少条订阅推送 |
 | `DIGEST_SITE_ENABLED` | `true` | 是否发送全站每日优惠汇总 |
 | `SUBSCRIPTION_MATCH_MIN_SCORE` | `2` | 订阅命中阈值（实体 4 分、标签 3 分、标题 2 分、摘要 1 分） |
-| `SUBSCRIPTION_VECTOR_ENABLED` | `false` | 是否启用向量语义匹配（需配置 Embedding 接口） |
+| `RESIN_ENABLED` | `false` | 是否启用 Resin 代理池出站 |
+| `RESIN_MODE` | `auto` | `auto` 直连失败自动回退 Resin，`always` 全部走 Resin |
+| `RESIN_HOST` | `127.0.0.1` | Resin 地址；同 compose 网络填 `resin` |
+| `RESIN_PORT` | `2260` | Resin 监听端口 |
+| `RESIN_PLATFORM` | `Default` | Resin 平台（节点池）名 |
+| `RESIN_ACCOUNT` | `dailydeals` | 粘性会话账号名 |
+| `RESIN_TOKEN` | 空 | Resin 的代理口令（`RESIN_PROXY_TOKEN`），不是面板密码 |
 
 <details>
 <summary>展开全部环境变量</summary>
@@ -281,7 +290,6 @@ docker compose logs -f app
 | AI 摘要 / 正文 | 1 |
 
 - 可选**关键词扩展**：按词表与 AI 拓展把品牌词和品类词关联（如「喜茶」也能被「奶茶」类优惠命中）。
-- 可选**向量匹配**：字符串完全没命中时，用 Embedding 接口做语义补足，补「喜茶 ↔ 奶茶」这类漏推。默认关闭，建议先开灰度（只记录不推送）观察几天。
 - 同一订阅 + 同一渠道不会重复推送同一条优惠（按 `subscription_id + channel_id + deal_id` 唯一约束去重）。
 
 ### 推送渠道
@@ -324,13 +332,14 @@ docker compose logs -f app
 
 - 查看来源状态、最近抓取时间、异常原因与在架条数
 - 手动触发抓取、调整来源顺序、隐藏或显示来源
-- 新增 / 删除自定义 RSS 或 Epic 来源
+- 新增 / 删除自定义来源，或用一句话让 AI 自动识别站点并生成来源
+- 单独设置每个来源的代理策略（跟随全局 / 强制走 Resin / 强制直连），并可一键测试 Resin 出口 IP
 - 为单个来源设置独立刷新间隔
 - 编辑首页公告，并单独保存
 - 查看搜索索引状态、索引条数与最近重建时间，并可手动重建
 - 查看品类标签覆盖率、补全进度，并一键补全历史数据
 - 审核标签候选：转正、合并或屏蔽 AI 提出的新标签，支持全选本页、跨页批量处理
-- 生成与撤销邀请码，查看每个用户的订阅、推送渠道与当日配额，可强制解绑渠道
+- 生成与删除邀请码（已使用过的也能删，不影响已注册账号），查看每个用户的订阅、推送渠道与当日配额，可强制解绑渠道
 - 测试通知渠道是否可用（发送一条测试消息）
 - 修改站点文案、站点公开地址与全部运行时变量，保存后立即生效
 
@@ -356,6 +365,55 @@ docker compose logs -f app
 - 按原文链接去重，链接首次出现时标记为本轮新增。
 - 清理超过保留天数的条目，以及已过期的 Epic 限免。
 - 类别自动归类：免费白嫖、限免、低价优惠、会员订阅、游戏、其他。
+- 除内置来源外，还可以在后台用一句话添加来源：有 RSS 的直接接订阅，没有 RSS 的由 AI 抽取列表页（类型显示为「AI 网页抓取」）。
+
+## 国内访问：Resin 代理池
+
+很多订阅源在国内直连会被墙、超时或返回 403。项目内置了 [Resin](https://github.com/Resinat/Resin) 代理池接入：Resin 把一堆节点订阅聚合成一个稳定的 HTTP 代理入口，应用只认一个地址��被墙的请求自动换出口。
+
+### 部署
+
+Resin 自带面板，最小化跑起来只要两条命令：
+
+```bash
+# .env 里至少要有这两个口令（面板登录用、代理认证用，互相独立）
+RESIN_ADMIN_TOKEN=换成随机长口令
+RESIN_TOKEN=换成随机长口令
+
+# 一起启动 app + resin（resin 数据落在 ./data/resin）
+docker compose -f docker-compose.yml -f docker-compose.resin.yml up -d
+```
+
+面板默认只在宿主机 `127.0.0.1:2260` 上，本地看用 SSH 隧道：
+
+```bash
+ssh -L 2260:127.0.0.1:2260 root@你的服务器
+# 浏览器打开 http://127.0.0.1:2260 ，用 RESIN_ADMIN_TOKEN 登录
+```
+
+进面板后到「订阅」里粘贴你的节点订阅链接，等节点拉下来、显示可用率正常即可。
+
+### 打开代理
+
+在后台「运行时配置 → 网络代理（Resin）」里：
+
+1. `启用 Resin 代理池` 选「开启」；
+2. `代理使用方式` 选「自动回退」（先直连，失败或被拦才走 Resin，省流量）或「全部走代理」；
+3. 地址填 `resin`（同一 compose 网络）或 `127.0.0.1`（同机部署），端口 `2260`；
+4. `Resin 代理密码` 填 `RESIN_TOKEN` 的值；
+5. 点「测试 Resin 出口」，能显示出口 IP 就说明通了。
+
+单个来源可以在「来源管理」里单独指定：**跟随全局 / 强制走 Resin / 强制直连**。国内能直连的来源保持直连，速度更快也不浪费节点流量。
+
+### 抓取时的分流规则
+
+| 来源设置 | 全局 `RESIN_MODE=auto` | 全局 `RESIN_MODE=always` |
+| --- | --- | --- |
+| 跟随全局 | 先直连，失败/403/超时后自动换 Resin 重试一次 | 全部走 Resin |
+| 强制走 Resin | 全部走 Resin | 全部走 Resin |
+| 强制直连 | 只直连（若配了 `OUTBOUND_PROXY` 则走它） | 只直连 |
+
+回退时后台来源状态会记录错误原因，日志里能看到「直连失败，改走 Resin 重试」。
 
 ## 数据、备份与安全
 
@@ -456,13 +514,14 @@ app/                 Next.js App Router 页面与 API
   sitemap.ts         sitemap 生成
   feed.xml / rss.xml RSS 输出
 components/          卡片流、搜索、后台面板、账号与通知设置等 UI
-lib/fetchers/        各来源抓取与解析（RSS / JSON / HTML）
+lib/fetchers/        各来源抓取与解析（RSS / JSON / HTML / AI 抽取）
+lib/proxy.ts         出站代理策略（Resin 代理池、按来源分流）
+lib/source-ai.ts     一句话添加来源：解析、探测订阅、AI 抽取与进度
 lib/db.ts            SQLite schema、迁移、去重与查询
 lib/search-text.ts   中文二元分词、同义词与 FTS 查询构造
 lib/search-index.ts  FTS5 索引维护、召回与状态
 lib/llm.ts           AI 标题/摘要、标签与实体抽取、搜索精排
 lib/keyword-expand.ts 订阅词与标签的关联拓展
-lib/vector-match.ts  订阅向量匹配（可选）
 lib/delivery.ts      订阅命中判定与推送投递
 lib/notify.ts        飞书 / 企业微信 / 钉钉 / Bark 渠道
 lib/digest.ts        每日汇总与超限合并
@@ -471,6 +530,7 @@ lib/admin.ts         后台登录态与权限
 scripts/             开发辅助脚本（截图生成等）
 data/                数据库与备份（不提交）
 docker-compose.yml   单容器编排
+docker-compose.resin.yml  可选：把 Resin 一起编排起来
 ```
 
 ## 常见问题
@@ -529,6 +589,8 @@ SQLite 单机跑十万级条目没有压力；当前默认保留 30 天（`DATA_
 - 中文全文索引按二元词构建，单字查询不会命中；
 - 标签由模型生成，可能包含未审核的候选词（只进候选池，不进正式词表）；
 - 不内置登录鉴权以外的权限体系，多租户场景需要自行扩展。
+- 「AI 网页抓取」类型的来源每次刷新会调用一次模型（按刷新间隔计），成本比 RSS 高；能拿到 RSS 就不要用它。
+- Resin 的节点质量取决于你导入的订阅，出口不稳时先看面板里的节点可用率。
 
 ## 许可证
 

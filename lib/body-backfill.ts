@@ -3,6 +3,8 @@ import type { PendingBodyDeal } from './db';
 import { extractBody, titleFromBody } from './fetchers/body';
 import { fetchXianbaoText } from './fetchers/xianbao-session';
 import { fetchText, HttpError } from './http';
+import { getSource } from './db';
+import { runWithProxy } from './proxy';
 import { SOURCE_TIMEOUT_MS } from './sources';
 
 const RATE_LIMIT_PAUSE_MS = 60 * 60 * 1000;
@@ -84,7 +86,12 @@ export async function backfillOneBody(): Promise<boolean> {
   );
   if (!next) return false;
 
-  const result = await fetchBody(next);
+  // 补正文同样受来源的代理偏好转发：被墙的源走 Resin，国内源保持直连。
+  const sourceProxy = getSource(next.source)?.proxy ?? 'inherit';
+  const result = await runWithProxy(
+    { sourceProxy, sourceId: next.source },
+    () => fetchBody(next),
+  );
 
   if (result.kind === 'ok') {
     // 线报酷的列表标题更准确，正文只补充内容；微博镜像的标题来自摘要，用正文首行更清晰。

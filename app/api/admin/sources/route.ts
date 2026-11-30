@@ -19,6 +19,7 @@ const KINDS: SourceKind[] = [
   'linuxdo',
   'xianbao',
   'sina_weibo',
+  'ai_html',
 ];
 
 interface SourceBody {
@@ -29,6 +30,8 @@ interface SourceBody {
   kind?: unknown;
   refreshMinutes?: unknown;
   hidden?: unknown;
+  proxy?: unknown;
+  config?: unknown;
 }
 
 function isHttpUrl(value: string): boolean {

@@ -49,10 +49,7 @@ export async function DELETE(
   if (!id) return NextResponse.json({ error: '参数错误' }, { status: 400 });
 
   if (!deleteInviteCode(id)) {
-    return NextResponse.json(
-      { error: '邀请码不存在或已被使用，无法删除' },
-      { status: 409 },
-    );
+    return NextResponse.json({ error: '邀请码不存在' }, { status: 404 });
   }
   return NextResponse.json({ codes: listInviteCodes() });
 }

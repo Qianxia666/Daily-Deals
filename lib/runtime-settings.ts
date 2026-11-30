@@ -631,16 +631,6 @@ const FIELDS: RuntimeFieldDef[] = [
     max: 300000,
   },
   {
-    key: 'EMBEDDING_TIMEOUT_MS',
-    label: '向量嵌入超时（毫秒）',
-    group: 'AI 调用超时',
-    description: '生成关键词或优惠向量的单次请求超时，默认 90000。',
-    type: 'number',
-    defaultValue: '90000',
-    min: 5000,
-    max: 300000,
-  },
-  {
     key: 'SITE_LABEL',
     label: '顶部英文标识',
     group: '站点显示',
@@ -701,8 +691,80 @@ const FIELDS: RuntimeFieldDef[] = [
     label: '出站代理',
     group: '网络',
     description:
-      '例如 http://127.0.0.1:7890。直连失败时可在此配置代理，保存后下一次抓取生效。',
+      '例如 http://127.0.0.1:7890。直连失败时可在此配置代理，保存后下一次抓取生效。已启用 Resin 时，标记为走代理的来源优先使用 Resin。',
     type: 'text',
+  },
+  {
+    key: 'RESIN_ENABLED',
+    label: '启用 Resin 代理池',
+    group: '网络代理（Resin）',
+    description:
+      '开启后可按模式把国内访问不了的来源交给 Resin 出站；Resin 没装或没节点时保持关闭，不影响直连抓取。',
+    type: 'select',
+    defaultValue: 'false',
+    options: [
+      { value: 'true', label: '开启' },
+      { value: 'false', label: '关闭' },
+    ],
+  },
+  {
+    key: 'RESIN_MODE',
+    label: '代理使用方式',
+    group: '网络代理（Resin）',
+    description:
+      '自动回退：先直连，被墙或超时后再走 Resin 重试一次（推荐，省节点流量）；全部走代理：所有来源都从 Resin 出口抓取。单个来源还可以在「来源管理」里强制开启或关闭代理。',
+    type: 'select',
+    defaultValue: 'auto',
+    options: [
+      { value: 'auto', label: '自动回退（推荐）' },
+      { value: 'always', label: '全部走代理' },
+    ],
+  },
+  {
+    key: 'RESIN_HOST',
+    label: 'Resin 地址',
+    group: '网络代理（Resin）',
+    description:
+      'Resin 的 HTTP 代理地址。同机部署填 127.0.0.1；同 compose 网络填服务名（如 resin）。',
+    type: 'text',
+    defaultValue: '127.0.0.1',
+  },
+  {
+    key: 'RESIN_PORT',
+    label: 'Resin 端口',
+    group: '网络代理（Resin）',
+    description: 'Resin 监听的端口，默认 2260。',
+    type: 'number',
+    defaultValue: '2260',
+    min: 1,
+    max: 65535,
+  },
+  {
+    key: 'RESIN_PLATFORM',
+    label: 'Resin 平台名',
+    group: '网络代理（Resin）',
+    description:
+      'Resin 里的 Platform（节点池），默认 Default。想只走某个地区节点时可在 Resin 建平台后填平台名。',
+    type: 'text',
+    defaultValue: 'Default',
+  },
+  {
+    key: 'RESIN_ACCOUNT',
+    label: 'Resin 账号名',
+    group: '网络代理（Resin）',
+    description:
+      '粘性会话用的业务身份，默认 dailydeals；同名请求会尽量固定同一个出口 IP。',
+    type: 'text',
+    defaultValue: 'dailydeals',
+  },
+  {
+    key: 'RESIN_TOKEN',
+    label: 'Resin 代理密码',
+    group: '网络代理（Resin）',
+    description:
+      'Resin 的 RESIN_PROXY_TOKEN，用于代理认证。留空表示保持当前值不变。',
+    type: 'password',
+    secret: true,
   },
   {
     key: 'HTTPS_PROXY',
@@ -942,112 +1004,6 @@ const FIELDS: RuntimeFieldDef[] = [
     defaultValue: '8',
     min: 1,
     max: 8,
-  },
-  {
-    key: 'SUBSCRIPTION_VECTOR_ENABLED',
-    label: '启用订阅向量匹配',
-    group: '订阅向量',
-    description:
-      '开启后对字符串未命中的优惠做语义匹配，用于补足「喜茶」匹配「奶茶」这类漏推。关闭时行为与原来完全一致。',
-    type: 'select',
-    defaultValue: 'false',
-    options: [
-      { value: 'true', label: '开启' },
-      { value: 'false', label: '关闭' },
-    ],
-  },
-  {
-    key: 'SUBSCRIPTION_VECTOR_DRY_RUN',
-    label: '向量匹配灰度模式',
-    group: '订阅向量',
-    description:
-      '开启时只把匹配结果写入日志，不真正推送。建议先观察几天命中质量，再关闭灰度正式推送。',
-    type: 'select',
-    defaultValue: 'true',
-    options: [
-      { value: 'true', label: '仅记录不推送' },
-      { value: 'false', label: '正式推送' },
-    ],
-  },
-  {
-    key: 'SUBSCRIPTION_MATCH_EXPAND_ENABLED',
-    label: '关键词智能扩展',
-    group: '订阅匹配',
-    description:
-      '开启后，品类词自动覆盖该品类的常见品牌（订「奶茶」也能收到喜茶、霸王茶姬），品牌词覆盖英文名与俗称（订「喜茶」也能收到 HEYTEA）。关闭则只做原文精确匹配。',
-    type: 'select',
-    defaultValue: 'true',
-    options: [
-      { value: 'true', label: '开启' },
-      { value: 'false', label: '关闭' },
-    ],
-  },
-  {
-    key: 'SUBSCRIPTION_MATCH_MIN_SCORE',
-    label: '匹配命中阈值',
-    group: '订阅匹配',
-    description:
-      '按可信度计分：AI 实体 4 分、品类标签 3 分、AI 标题与原始标题各 2 分、摘要与正文各 1 分。达到该分数才推送，默认 2；调高更严格，调低更宽松。',
-    type: 'number',
-    defaultValue: '2',
-    min: 1,
-    max: 8,
-  },
-  {
-    key: 'SUBSCRIPTION_VECTOR_THRESHOLD',
-    label: '相似度阈值',
-    group: '订阅向量',
-    description:
-      '余弦相似度达到该值才算命中，默认 0.5。调高更严格、误推少但可能漏推；调低相反。',
-    type: 'number',
-    defaultValue: '0.5',
-    min: 0.3,
-    max: 0.95,
-  },
-  {
-    key: 'SUBSCRIPTION_VECTOR_MAX_PER_DEAL',
-    label: '单条优惠最多匹配人数',
-    group: '订阅向量',
-    description: '一条优惠最多通过向量匹配推送给多少人，默认 20，避免热门文章刷屏。',
-    type: 'number',
-    defaultValue: '20',
-    min: 1,
-    max: 100,
-  },
-  {
-    key: 'SUBSCRIPTION_VECTOR_STOPWORDS',
-    label: '向量匹配排除词',
-    group: '订阅向量',
-    description:
-      '这些词过于宽泛，不参与向量匹配，用逗号分隔。它们仍会走原来的字符串精确匹配。',
-    type: 'text',
-    defaultValue: '免费,白嫖,羊毛,优惠,红包',
-  },
-  {
-    key: 'EMBEDDING_API_URL',
-    label: 'Embedding 接口地址',
-    group: '订阅向量',
-    description:
-      'OpenAI 兼容的 base 地址，例如 https://api.example.com/v1；未填写时向量匹配自动不可用。',
-    type: 'text',
-    defaultValue: '',
-  },
-  {
-    key: 'EMBEDDING_API_KEY',
-    label: 'Embedding 接口密钥',
-    group: '订阅向量',
-    description: '用于调用 embedding 接口的密钥，仅保存在服务端。',
-    type: 'password',
-    secret: true,
-    defaultValue: '',
-  },
-  {
-    key: 'EMBEDDING_MODEL',
-    label: 'Embedding 模型',
-    group: '订阅向量',
-    description: '默认 Qwen/Qwen3-Embedding-8B。更换模型后旧向量会自动重算。',
-    type: 'text',
-    defaultValue: 'Qwen/Qwen3-Embedding-8B',
   },
   {
     key: 'NOTIFY_WECOM_ENABLED',
@@ -1373,11 +1329,6 @@ export function getAiKeywordExpandTimeoutMs(): number {
   return getAiTimeoutMs('AI_KEYWORD_EXPAND_TIMEOUT_MS', 60_000, 5_000, 300_000);
 }
 
-/** 向量嵌入超时。 */
-export function getEmbeddingTimeoutMs(): number {
-  return getAiTimeoutMs('EMBEDDING_TIMEOUT_MS', 90_000, 5_000, 300_000);
-}
-
 /** 读取小数配置（如 0~1 的相似度阈值），不做取整。 */
 export function getRuntimeEnvFloat(
   key: string,
@@ -1389,6 +1340,33 @@ export function getRuntimeEnvFloat(
   const value = Number(raw);
   if (!Number.isFinite(value) || value <= 0) return fallback;
   return clamp(value, min, max);
+}
+
+export interface ResinSettings {
+  enabled: boolean;
+  mode: 'auto' | 'always';
+  host: string;
+  port: number;
+  platform: string;
+  account: string;
+  token: string;
+}
+
+/**
+ * Resin 出站代理配置。
+ * 优先级与其它运行时配置一致：后台保存的值 > .env 中的非空值 > 代码默认值。
+ */
+export function getResinSettings(): ResinSettings {
+  const mode = getRuntimeEnv('RESIN_MODE', 'auto').trim();
+  return {
+    enabled: getRuntimeBool('RESIN_ENABLED', false),
+    mode: mode === 'always' ? 'always' : 'auto',
+    host: getRuntimeEnv('RESIN_HOST', '127.0.0.1').trim() || '127.0.0.1',
+    port: getRuntimeEnvNumber('RESIN_PORT', 2260, 1, 65535),
+    platform: getRuntimeEnv('RESIN_PLATFORM', 'Default').trim() || 'Default',
+    account: getRuntimeEnv('RESIN_ACCOUNT', 'dailydeals').trim(),
+    token: getRuntimeEnv('RESIN_TOKEN', '').trim(),
+  };
 }
 
 /** 全局刷新间隔（分钟）。 */

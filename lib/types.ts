@@ -6,7 +6,22 @@ export type SourceKind =
   | 'epic'
   | 'linuxdo'
   | 'xianbao'
-  | 'sina_weibo';
+  | 'sina_weibo'
+  /** 没有可用订阅、由 AI 生成抽取规则后抓取的网页列表。 */
+  | 'ai_html';
+
+/** 来源代理偏好：跟随全局 / 强制走 Resin / 强制直连。 */
+export type SourceProxy = 'inherit' | 'on' | 'off';
+
+const VALID_SOURCE_PROXY: SourceProxy[] = ['inherit', 'on', 'off'];
+
+/** 把数据库/接口里拿到的任意值归一化成三态，非法值按「跟随全局」处理。 */
+export function normalizeSourceProxy(value: unknown): SourceProxy {
+  return typeof value === 'string' &&
+    VALID_SOURCE_PROXY.includes(value as SourceProxy)
+    ? (value as SourceProxy)
+    : 'inherit';
+}
 
 /** 来源三态：启用、停用（保留数据）、已移除（清空条目，可恢复）。 */
 export type SourceState = 'active' | 'paused' | 'removed';
@@ -87,6 +102,7 @@ export interface AdminSource extends SourceStatus {
   fetchedAt: string | null;
   activeCount: number;
   builtin: boolean;
+  proxy: SourceProxy;
 }
 
 export type RuntimeSettingType =

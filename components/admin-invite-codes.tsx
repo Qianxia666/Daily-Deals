@@ -139,7 +139,11 @@ export function AdminInviteCodes() {
 
   const remove = async (code: InviteCode) => {
     if (busy !== null) return;
-    if (!window.confirm(`确定删除邀请码 ${code.code}？`)) return;
+    const warning =
+      code.usedCount > 0
+        ? `邀请码 ${code.code} 已被使用 ${code.usedCount} 次，删除后这些用户账号不受影响。确定删除？`
+        : `确定删除邀请码 ${code.code}？`;
+    if (!window.confirm(warning)) return;
 
     setBusy(code.id);
     setMessage(null);
@@ -340,7 +344,13 @@ export function AdminInviteCodes() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    disabled={busy !== null || code.usedCount > 0}
+                    disabled={busy !== null}
+                    aria-label={`删除邀请码 ${code.code}`}
+                    title={
+                      code.usedCount > 0
+                        ? '已被使用的邀请码也可以删除，用户账号不受影响'
+                        : '删除邀请码'
+                    }
                     onClick={() => void remove(code)}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

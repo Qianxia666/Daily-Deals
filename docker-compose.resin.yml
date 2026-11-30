@@ -1,0 +1,37 @@
+# 可选：把 Resin 代理池一起跑起来。
+#
+# 用法（会让 app 与 resin 处于同一个 compose 网络，app 里用 RESIN_HOST=resin 访问）：
+#   docker compose -f docker-compose.yml -f docker-compose.resin.yml up -d
+#
+# 只启动业务容器（不启用 Resin）时，仍然只用 docker-compose.yml 即可。
+# Resin 面板与代理共用同一端口；默认只发布到 127.0.0.1，需要远程访问请用 SSH 隧道，
+# 或把 RESIN_PUBLISH 改成 0.0.0.0:2260 并务必设置强口令。
+services:
+  app:
+    environment:
+      RESIN_HOST: resin
+      RESIN_PORT: "2260"
+
+  resin:
+    image: ${RESIN_IMAGE:-ghcr.io/resinat/resin:latest}
+    container_name: resin
+    restart: unless-stopped
+    environment:
+      # 面板登录口令；RESIN_TOKEN 是抓取时使用的代理口令，两者互相独立。
+      RESIN_ADMIN_TOKEN: ${RESIN_ADMIN_TOKEN:?请在 .env 设置 RESIN_ADMIN_TOKEN}
+      RESIN_PROXY_TOKEN: ${RESIN_TOKEN:?请在 .env 设置 RESIN_TOKEN}
+      RESIN_LISTEN_ADDRESS: "0.0.0.0"
+      RESIN_PORT: "2260"
+    ports:
+      - "${RESIN_PUBLISH:-127.0.0.1:2260}:2260"
+    volumes:
+      - ./data/resin/cache:/var/cache/resin
+      - ./data/resin/state:/var/lib/resin
+      - ./data/resin/log:/var/log/resin
+    # 小内存机器（2G 以内）给 Resin 单独限个上限，避免和 Next 抢内存。
+    mem_limit: ${RESIN_MEM_LIMIT:-256m}
+    logging:
+      driver: json-file
+      options:
+        max-size: "${LOG_MAX_SIZE:-10m}"
+        max-file: "${LOG_MAX_FILE:-3}"

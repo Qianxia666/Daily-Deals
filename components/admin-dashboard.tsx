@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Save,
   Search,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -40,7 +41,54 @@ const KIND_LABELS: Record<SourceKind, string> = {
   linuxdo: 'linux.do 专用',
   xianbao: '线报酷专用',
   sina_weibo: '微博镜像专用',
+  ai_html: 'AI 网页抓取',
 };
+
+const PROXY_OPTIONS: { value: 'inherit' | 'on' | 'off'; label: string }[] = [
+  { value: 'inherit', label: '跟随全局' },
+  { value: 'on', label: '强制走 Resin' },
+  { value: 'off', label: '强制直连' },
+];
+
+const PROXY_LABELS: Record<'inherit' | 'on' | 'off', string> = {
+  inherit: '代理跟随全局',
+  on: '走 Resin',
+  off: '直连',
+};
+
+const AI_STEPS: { key: string; label: string }[] = [
+  { key: 'parse', label: '解析描述' },
+  { key: 'discover', label: '探测订阅' },
+  { key: 'probe', label: '验证内容' },
+  { key: 'extract', label: 'AI 抽取' },
+  { key: 'preview', label: '生成预览' },
+  { key: 'done', label: '完成' },
+];
+
+interface AiImportItem {
+  title: string;
+  link: string;
+  publishedAt: string | null;
+}
+
+interface AiImportJob {
+  id: string;
+  status: 'running' | 'done' | 'failed' | 'cancelled';
+  step: string;
+  progress: number;
+  logs: { at: string; text: string }[];
+  result: {
+    name: string;
+    url: string;
+    fetchUrl: string;
+    kind: SourceKind;
+    refreshMinutes: number | null;
+    config: string | null;
+    items: AiImportItem[];
+    notes: string;
+  } | null;
+  error: string | null;
+}
 
 const STATE_LABELS: Record<SourceState, string> = {
   active: '启用',
@@ -106,6 +154,13 @@ export function AdminDashboard() {
     kind: 'rss' as SourceKind,
     refreshMinutes: '',
   });
+  const [aiText, setAiText] = useState('');
+  const [aiJob, setAiJob] = useState<AiImportJob | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiName, setAiName] = useState('');
+  const [aiRefresh, setAiRefresh] = useState('');
+  const [resinBusy, setResinBusy] = useState(false);
+  const [resinResult, setResinResult] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [triggering, setTriggering] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -177,6 +232,32 @@ export function AdminDashboard() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // AI 添加来源：任务跑着的时候每秒拉一次进度，结束后自动停。
+  useEffect(() => {
+    if (!aiJob || aiJob.status !== 'running') return;
+    const timer = window.setInterval(async () => {
+      try {
+        const response = await fetch(`/api/admin/sources/ai/${aiJob.id}`, {
+          cache: 'no-store',
+        });
+        if (!response.ok) return;
+        const payload = (await response.json()) as { job: AiImportJob };
+        setAiJob(payload.job);
+        if (payload.job.status === 'done' && payload.job.result) {
+          setAiName(payload.job.result.name);
+          setAiRefresh(
+            payload.job.result.refreshMinutes
+              ? String(payload.job.result.refreshMinutes)
+              : '',
+          );
+        }
+      } catch {
+        // 网络抖动时下一轮继续。
+      }
+    }, 1200);
+    return () => window.clearInterval(timer);
+  }, [aiJob]);
 
   const runtimeGroups = useMemo(() => {
     const groups = new Map<string, RuntimeSettingView[]>();
@@ -586,6 +667,113 @@ export function AdminDashboard() {
     );
   };
 
+  const startAiImport = async () => {
+    if (aiBusy) return;
+    const text = aiText.trim();
+    if (text.length < 4) {
+      setError('先用一句话描述要添加的网站，例如「添加什么值得买 https://post.smzdm.com/ 每 60 分钟」');
+      return;
+    }
+
+    setAiBusy(true);
+    setError(null);
+    setNotice(null);
+    setAiJob(null);
+
+    try {
+      const response = await fetch('/api/admin/sources/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { job?: AiImportJob; error?: string }
+        | null;
+      if (!response.ok || !payload?.job) {
+        throw new Error(payload?.error ?? `分析失败（HTTP ${response.status}）`);
+      }
+      setAiJob(payload.job);
+    } catch (startError) {
+      setError(startError instanceof Error ? startError.message : '分析失败');
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const cancelAiImport = async () => {
+    if (!aiJob || aiJob.status !== 'running') return;
+    await fetch(`/api/admin/sources/ai/${aiJob.id}`, { method: 'DELETE' });
+  };
+
+  const confirmAiImport = async () => {
+    if (!aiJob || aiJob.status !== 'done' || aiBusy) return;
+    setAiBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/admin/sources/ai/${aiJob.id}/confirm`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: aiName.trim() || undefined,
+          refreshMinutes: aiRefresh.trim(),
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | (AdminData & { error?: string })
+        | null;
+      if (!response.ok) {
+        throw new Error(payload?.error ?? `添加失败（HTTP ${response.status}）`);
+      }
+      if (payload) applyPayload(payload);
+      setNotice('来源已添加，下一步会自动抓取');
+      window.setTimeout(() => setNotice(null), 4000);
+      setAiJob(null);
+      setAiText('');
+      setAiName('');
+      setAiRefresh('');
+    } catch (confirmError) {
+      setError(
+        confirmError instanceof Error ? confirmError.message : '添加失败',
+      );
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const testResin = async () => {
+    if (resinBusy) return;
+    setResinBusy(true);
+    setResinResult(null);
+    try {
+      const response = await fetch('/api/admin/proxy/test', { method: 'POST' });
+      const payload = (await response.json().catch(() => null)) as
+        | {
+            ok?: boolean;
+            exitIp?: string;
+            latencyMs?: number;
+            error?: string;
+            target?: string;
+          }
+        | null;
+      if (!response.ok) {
+        throw new Error(payload?.error ?? `HTTP ${response.status}`);
+      }
+      if (payload?.ok) {
+        setResinResult(
+          `连通正常 · 出口 IP ${payload.exitIp ?? '未知'} · ${payload.latencyMs ?? 0}ms（${payload.target ?? ''}）`,
+        );
+      } else {
+        setResinResult(`连接失败：${payload?.error ?? '未知错误'}`);
+      }
+    } catch (probeError) {
+      setResinResult(
+        probeError instanceof Error ? probeError.message : '测试失败',
+      );
+    } finally {
+      setResinBusy(false);
+    }
+  };
+
   const save = async () => {
     if (saving) return;
 
@@ -610,6 +798,7 @@ export function AdminDashboard() {
             name: source.name,
             url: source.url,
             kind: source.kind,
+            proxy: source.proxy,
           })),
           runtimeEnv: runtimeValues,
         }),
@@ -1426,6 +1615,7 @@ export function AdminDashboard() {
                         ? `${source.refreshMinutes} 分钟`
                         : `全局 ${data?.globalIntervalMinutes ?? 120} 分钟`}{' '}
                       · {KIND_LABELS[source.kind] ?? source.kind}
+                      {source.proxy !== 'inherit' && ` · ${PROXY_LABELS[source.proxy]}`}
                     </p>
                     {source.ok === false && (
                       <p className="mt-1 truncate text-[11px] leading-relaxed text-red-700">
@@ -1553,6 +1743,7 @@ export function AdminDashboard() {
                         <option value="linuxdo">linux.do 专用</option>
                         <option value="xianbao">线报酷专用</option>
                         <option value="sina_weibo">微博镜像专用</option>
+                        <option value="ai_html">AI 网页抓取</option>
                       </select>
                     )}
                   </label>
@@ -1584,6 +1775,24 @@ export function AdminDashboard() {
                       className="mt-1"
                     />
                   </label>
+                  <label className="min-w-0 text-[11px] text-slate-500">
+                    出站代理
+                    <select
+                      value={source.proxy}
+                      onChange={(event) =>
+                        patchSource(source.id, {
+                          proxy: event.target.value as 'inherit' | 'on' | 'off',
+                        })
+                      }
+                      className="mt-1 h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-ink transition-colors hover:border-slate-300 focus:border-slate-400"
+                    >
+                      {PROXY_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <div className="flex items-end">
                     <Switch
                       checked={source.state === 'active'}
@@ -1606,6 +1815,185 @@ export function AdminDashboard() {
               );
             })}
           </div>
+
+          <CollapsibleSection
+            id="ai-source"
+            title={
+              <span className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-slate-600" aria-hidden="true" />
+                用一句话添加来源（AI）
+              </span>
+            }
+            description="说清楚站点名、网址和刷新间隔，系统用全局 AI 接口识别站点，自动找 RSS；没有订阅就改为 AI 抽取页面列表。每一步都在下面显示进度。"
+            className="mt-4 rounded-xl border-dashed bg-sky-50/40 p-3"
+            defaultOpen={false}
+          >
+            <label className="block min-w-0 text-[11px] text-slate-500">
+              想添加什么网站
+              <textarea
+                value={aiText}
+                onChange={(event) => setAiText(event.target.value)}
+                maxLength={500}
+                rows={3}
+                placeholder="例如：添加「什么值得买」https://post.smzdm.com/ ，每 60 分钟刷新一次"
+                className="mt-1 w-full resize-y rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400"
+              />
+            </label>
+
+            <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+              {aiJob?.status === 'running' && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void cancelAiImport()}
+                >
+                  取消
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void startAiImport()}
+                disabled={aiBusy || aiJob?.status === 'running'}
+              >
+                {aiBusy || aiJob?.status === 'running' ? (
+                  <LoaderCircle
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                )}
+                {aiJob?.status === 'running' ? '分析中' : '开始识别'}
+              </Button>
+            </div>
+
+            {aiJob && (
+              <div className="mt-3 rounded-xl border border-line bg-white p-3">
+                <div className="flex items-center gap-2 text-[11px] text-slate-600">
+                  <span className="font-medium">
+                    {AI_STEPS.find((item) => item.key === aiJob.step)?.label ??
+                      aiJob.step}
+                  </span>
+                  <span className="text-slate-400">{aiJob.progress}%</span>
+                  {aiJob.status === 'failed' && (
+                    <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] text-red-600">
+                      失败
+                    </span>
+                  )}
+                  {aiJob.status === 'cancelled' && (
+                    <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] text-slate-500">
+                      已取消
+                    </span>
+                  )}
+                  {aiJob.status === 'done' && (
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] text-emerald-700">
+                      完成
+                    </span>
+                  )}
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className={cn(
+                      'h-full rounded-full transition-all',
+                      aiJob.status === 'failed'
+                        ? 'bg-red-400'
+                        : aiJob.status === 'done'
+                          ? 'bg-emerald-500'
+                          : 'bg-sky-500',
+                    )}
+                    style={{ width: `${Math.max(3, aiJob.progress)}%` }}
+                  />
+                </div>
+
+                <div className="mt-2 max-h-32 overflow-y-auto rounded-lg bg-slate-50 p-2 text-[11px] leading-relaxed text-slate-600">
+                  {aiJob.logs.length === 0 ? (
+                    <p className="text-slate-400">等待开始…</p>
+                  ) : (
+                    aiJob.logs.map((entry, index) => (
+                      <p key={`${entry.at}-${index}`}>{entry.text}</p>
+                    ))
+                  )}
+                </div>
+
+                {aiJob.error && (
+                  <p className="mt-2 text-[11px] text-red-600">{aiJob.error}</p>
+                )}
+
+                {aiJob.status === 'done' && aiJob.result && (
+                  <div className="mt-3 border-t border-line pt-3">
+                    <p className="text-[11px] text-slate-500">
+                      {aiJob.result.notes} · 将使用{' '}
+                      {KIND_LABELS[aiJob.result.kind] ?? aiJob.result.kind}
+                    </p>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      <label className="min-w-0 text-[11px] text-slate-500">
+                        名称
+                        <Input
+                          value={aiName}
+                          maxLength={30}
+                          onChange={(event) => setAiName(event.target.value)}
+                          className="mt-1"
+                        />
+                      </label>
+                      <label className="min-w-0 text-[11px] text-slate-500">
+                        刷新间隔（分钟）
+                        <Input
+                          type="number"
+                          min={5}
+                          max={1440}
+                          value={aiRefresh}
+                          placeholder={`留空 = 全局 ${data?.globalIntervalMinutes ?? 120}`}
+                          onChange={(event) => setAiRefresh(event.target.value)}
+                          className="mt-1"
+                        />
+                      </label>
+                    </div>
+                    <p className="mt-2 truncate text-[11px] text-slate-500">
+                      抓取地址：{aiJob.result.fetchUrl}
+                    </p>
+                    <ol className="mt-2 space-y-1">
+                      {aiJob.result.items.map((item, index) => (
+                        <li
+                          key={`${item.link}-${index}`}
+                          className="truncate text-[11px] text-slate-700"
+                        >
+                          <span className="mr-1 text-slate-400">
+                            {index + 1}.
+                          </span>
+                          <a
+                            href={item.link}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="hover:underline"
+                          >
+                            {item.title}
+                          </a>
+                        </li>
+                      ))}
+                    </ol>
+                    <div className="mt-2 flex justify-end">
+                      <Button
+                        size="sm"
+                        onClick={() => void confirmAiImport()}
+                        disabled={aiBusy}
+                      >
+                        {aiBusy ? (
+                          <LoaderCircle
+                            className="h-4 w-4 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Plus className="h-4 w-4" aria-hidden="true" />
+                        )}
+                        确认添加
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </CollapsibleSection>
 
           <CollapsibleSection
             id="add-source"
@@ -1679,6 +2067,7 @@ export function AdminDashboard() {
                   <option value="linuxdo">linux.do 专用</option>
                   <option value="xianbao">线报酷专用</option>
                   <option value="sina_weibo">微博镜像专用</option>
+                  <option value="ai_html">AI 网页抓取</option>
                 </select>
               </label>
               <label className="min-w-0 text-[11px] text-slate-500">
@@ -2100,6 +2489,30 @@ export function AdminDashboard() {
                 <h3 className="text-xs font-semibold text-slate-700">
                   {group}
                 </h3>
+                {group === '网络代理（Resin）' && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-slate-50 px-3 py-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void testResin()}
+                      disabled={resinBusy}
+                    >
+                      {resinBusy ? (
+                        <LoaderCircle
+                          className="h-4 w-4 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      测试 Resin 出口
+                    </Button>
+                    <span className="text-[11px] text-slate-500">
+                      {resinResult ??
+                        '先保存上面的配置，再点这里确认代理能否真正出网'}
+                    </span>
+                  </div>
+                )}
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
                   {fields.map((field) => {
                     const inactive =

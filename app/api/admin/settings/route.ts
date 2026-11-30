@@ -22,6 +22,7 @@ const KINDS: SourceKind[] = [
   'linuxdo',
   'xianbao',
   'sina_weibo',
+  'ai_html',
 ];
 const STATES: SourceState[] = ['active', 'paused', 'removed'];
 
@@ -33,6 +34,7 @@ interface SourceBody {
   name?: unknown;
   url?: unknown;
   kind?: unknown;
+  proxy?: unknown;
 }
 
 interface SettingsBody {
@@ -146,6 +148,11 @@ export async function POST(request: NextRequest) {
             ? 'paused'
             : 'active';
 
+      const proxy =
+        item.proxy === 'inherit' || item.proxy === 'on' || item.proxy === 'off'
+          ? item.proxy
+          : undefined;
+
       cleaned.push({
         id,
         state,
@@ -153,6 +160,7 @@ export async function POST(request: NextRequest) {
         name,
         url,
         kind,
+        proxy,
       });
     }
 

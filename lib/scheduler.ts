@@ -34,8 +34,7 @@ import {
   getRuntimeEnvNumber,
 } from './runtime-settings';
 import { SOURCE_TIMEOUT_MS } from './sources';
-import { getEmbeddingConfig } from './embeddings';
-import { embedPendingDeals, syncKeywordVectors } from './vector-match';
+import { runWithProxy } from './proxy';
 import type { RawDeal } from './fetchers/types';
 
 const failureCounts = new Map<string, number>();
@@ -49,7 +48,6 @@ function sleep(ms: number): Promise<void> {
 const runtime = globalThis as typeof globalThis & {
   __dailyDealsSchedulerStarted?: boolean;
   __dailyDealsFetching?: boolean;
-  __dailyDealsVectorBusy?: boolean;
   __dailyDealsKeywordBusy?: boolean;
 };
 
@@ -64,7 +62,11 @@ interface FetchOutcome {
 
 async function fetchOne(source: StoredSource): Promise<FetchOutcome> {
   try {
-    const deals = await fetchSource(source);
+    // 把来源的代理偏好带到整条抓取链路（列表页 → 正文页 → 会话）。
+    const deals = await runWithProxy(
+      { sourceProxy: source.proxy, sourceId: source.id },
+      () => fetchSource(source),
+    );
     return {
       status: {
         source: source.id,
@@ -277,29 +279,6 @@ export function startScheduler(): void {
   setInterval(() => {
     void enrichPendingDeals();
   }, 5 * 60_000);
-
-  // 订阅向量：每 60 秒补齐关键词与文章向量，算完立即匹配。
-  const vectorTick = async () => {
-    if (runtime.__dailyDealsVectorBusy) return;
-    const config = getEmbeddingConfig();
-    if (!config.enabled) return;
-
-    runtime.__dailyDealsVectorBusy = true;
-    try {
-      await syncKeywordVectors(config);
-      await embedPendingDeals(config);
-    } catch (error) {
-      console.error('[vector] tick failed:', error);
-    } finally {
-      runtime.__dailyDealsVectorBusy = false;
-    }
-  };
-  setTimeout(() => {
-    void vectorTick();
-  }, 20_000);
-  setInterval(() => {
-    void vectorTick();
-  }, 60_000);
 
   // 表外订阅词：每 10 分钟检查一次，批量交给 AI 判断品类并补品牌/别名。
   const keywordTick = async () => {

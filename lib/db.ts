@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BUILTIN_SOURCES } from './sources';
 import type { RawDeal } from './fetchers/types';
+import { normalizeSourceProxy } from './types';
 import type {
   AccountUser,
   AdminBaseData,
@@ -21,6 +22,7 @@ import type {
   PublicDigest,
   SearchIndexStatus,
   SourceKind,
+  SourceProxy,
   SourceState,
   SourceStatus,
   TagCandidate,
@@ -116,6 +118,8 @@ CREATE TABLE IF NOT EXISTS sources (
   builtin INTEGER NOT NULL DEFAULT 0,
   refresh_minutes INTEGER,
   state TEXT NOT NULL DEFAULT 'active',
+  proxy TEXT NOT NULL DEFAULT 'inherit',
+  config TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -232,27 +236,6 @@ CREATE TABLE IF NOT EXISTS daily_digests (
 CREATE INDEX IF NOT EXISTS idx_digests_status ON daily_digests(status, id);
 CREATE INDEX IF NOT EXISTS idx_digests_date ON daily_digests(digest_date);
 
-CREATE TABLE IF NOT EXISTS keyword_vectors (
-  keyword TEXT PRIMARY KEY COLLATE NOCASE,
-  vector BLOB NOT NULL,
-  dims INTEGER NOT NULL,
-  model TEXT NOT NULL,
-  source_count INTEGER NOT NULL DEFAULT 0,
-  updated_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS vector_match_log (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  deal_id INTEGER NOT NULL,
-  keyword TEXT NOT NULL,
-  user_id INTEGER NOT NULL,
-  score REAL NOT NULL,
-  pushed INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL,
-  UNIQUE(deal_id, keyword, user_id)
-);
-CREATE INDEX IF NOT EXISTS idx_vector_log_created ON vector_match_log(created_at);
-
 CREATE TABLE IF NOT EXISTS keyword_expansions (
   keyword TEXT PRIMARY KEY COLLATE NOCASE,
   kind TEXT NOT NULL DEFAULT 'other',
@@ -299,8 +282,8 @@ interface DealRow {
 }
 
 /**
- * 公开列表查询只取渲染字段，刻意排除 vector/vector_model/vector_at 等 BLOB，
- * 避免 SELECT d.* 把向量读出造成内存与序列化放大。
+ * 公开列表查询只取渲染字段，避免 SELECT d.* 把大字段一起读出来，
+ * 造成内存与序列化放大。
  */
 const DEAL_SELECT_COLUMNS = `
   d.id, d.link, d.title, d.description, d.source, d.expires_at,
@@ -369,6 +352,8 @@ interface SourceRow {
   builtin: number;
   refresh_minutes: number | null;
   state: string;
+  proxy: string | null;
+  config: string | null;
 }
 
 export interface StoredSource {
@@ -380,6 +365,10 @@ export interface StoredSource {
   state: SourceState;
   refreshMinutes: number | null;
   builtin: boolean;
+  /** 代理偏好：跟随全局 / 强制走 Resin / 强制直连。 */
+  proxy: SourceProxy;
+  /** AI 抓取等专用解析器需要的外部配置（JSON 字符串）。 */
+  config: string | null;
 }
 
 export interface SourceStatusRecord {
@@ -409,6 +398,7 @@ export interface SourceSettingsInput {
   name?: string;
   url?: string;
   kind?: SourceKind;
+  proxy?: SourceProxy;
 }
 
 export interface NewSourceInput {
@@ -418,6 +408,8 @@ export interface NewSourceInput {
   kind: SourceKind;
   refreshMinutes: number | null;
   state: SourceState;
+  proxy?: SourceProxy;
+  config?: string | null;
 }
 
 export type DealsSnapshot = Omit<
@@ -480,9 +472,6 @@ function migrate(db: Database.Database): void {
     ['entities', "TEXT NOT NULL DEFAULT '[]'"],
     ['ai_tags_at', 'TEXT'],
     ['body_fetched_at', 'TEXT'],
-    ['vector', 'BLOB'],
-    ['vector_model', 'TEXT'],
-    ['vector_at', 'TEXT'],
   ];
 
   for (const [name, type] of additions) {
@@ -518,6 +507,26 @@ function migrate(db: Database.Database): void {
     db.exec(
       "UPDATE sources SET state = CASE WHEN hidden = 1 THEN 'paused' ELSE 'active' END",
     );
+  }
+  if (!sourceColumns.some((column) => column.name === 'proxy')) {
+    db.exec(
+      "ALTER TABLE sources ADD COLUMN proxy TEXT NOT NULL DEFAULT 'inherit'",
+    );
+  }
+  if (!sourceColumns.some((column) => column.name === 'config')) {
+    db.exec('ALTER TABLE sources ADD COLUMN config TEXT');
+  }
+
+  // 订阅向量功能已下线：清掉旧库里的向量表与 deals 上的向量列，避免占空间。
+  db.exec('DROP TABLE IF EXISTS keyword_vectors');
+  db.exec('DROP TABLE IF EXISTS vector_match_log');
+  for (const column of ['vector', 'vector_model', 'vector_at']) {
+    if (!existing.has(column)) continue;
+    try {
+      db.exec(`ALTER TABLE deals DROP COLUMN ${column}`);
+    } catch (error) {
+      console.warn(`[db] 移除 ${column} 字段失败，已忽略`, error);
+    }
   }
 }
 
@@ -606,6 +615,8 @@ function toStoredSource(row: SourceRow): StoredSource {
     state: (row.state as SourceState) || 'active',
     refreshMinutes: row.refresh_minutes,
     builtin: row.builtin === 1,
+    proxy: normalizeSourceProxy(row.proxy),
+    config: row.config ?? null,
   };
 }
 
@@ -613,7 +624,8 @@ function toStoredSource(row: SourceRow): StoredSource {
 export function listSources(): StoredSource[] {
   const rows = getDb()
     .prepare(
-      `SELECT id, name, url, kind, sort_order, hidden, enabled, builtin, refresh_minutes, state
+      `SELECT id, name, url, kind, sort_order, hidden, enabled, builtin,
+              refresh_minutes, state, proxy, config
        FROM sources WHERE enabled = 1
        ORDER BY sort_order ASC, id ASC`,
     )
@@ -624,7 +636,8 @@ export function listSources(): StoredSource[] {
 export function getSource(id: string): StoredSource | null {
   const row = getDb()
     .prepare(
-      `SELECT id, name, url, kind, sort_order, hidden, enabled, builtin, refresh_minutes, state
+      `SELECT id, name, url, kind, sort_order, hidden, enabled, builtin,
+              refresh_minutes, state, proxy, config
        FROM sources WHERE id = ?`,
     )
     .get(id) as SourceRow | undefined;
@@ -642,7 +655,8 @@ export function createSource(input: NewSourceInput): StoredSource | null {
 
     db.prepare(
       `UPDATE sources
-       SET name = ?, url = ?, kind = ?, state = ?, refresh_minutes = ?, updated_at = ?
+       SET name = ?, url = ?, kind = ?, state = ?, refresh_minutes = ?,
+           proxy = COALESCE(?, proxy), config = COALESCE(?, config), updated_at = ?
        WHERE id = ?`,
     ).run(
       input.name,
@@ -651,6 +665,8 @@ export function createSource(input: NewSourceInput): StoredSource | null {
       existing.kind,
       'active',
       input.refreshMinutes,
+      input.proxy ?? null,
+      input.config ?? null,
       new Date().toISOString(),
       input.id,
     );
@@ -666,8 +682,8 @@ export function createSource(input: NewSourceInput): StoredSource | null {
   db.prepare(
     `INSERT INTO sources (
        id, name, url, kind, sort_order, hidden, enabled, builtin,
-       refresh_minutes, state, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, 0, 1, 0, ?, ?, ?, ?)`,
+       refresh_minutes, state, proxy, config, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, 0, 1, 0, ?, ?, ?, ?, ?, ?)`,
   ).run(
     input.id,
     input.name,
@@ -676,6 +692,8 @@ export function createSource(input: NewSourceInput): StoredSource | null {
     order,
     input.refreshMinutes,
     input.state,
+    normalizeSourceProxy(input.proxy),
+    input.config ?? null,
     now,
     now,
   );
@@ -696,9 +714,6 @@ export function deleteSource(id: string): boolean {
     // 先清掉引用这些条目的投递与匹配记录，避免留下孤儿行。
     db.prepare(
       'DELETE FROM deliveries WHERE deal_id IN (SELECT id FROM deals WHERE source = ?)',
-    ).run(id);
-    db.prepare(
-      'DELETE FROM vector_match_log WHERE deal_id IN (SELECT id FROM deals WHERE source = ?)',
     ).run(id);
     db.prepare('DELETE FROM deals WHERE source = ?').run(id);
     db.prepare('DELETE FROM source_status WHERE source = ?').run(id);
@@ -910,12 +925,9 @@ export function pruneDeals(): number {
     .run(now, cutoff);
 
   if (result.changes > 0) {
-    // deals 删除后，投递与向量匹配记录里可能残留已不存在的 deal_id。
+    // deals 删除后，投递记录里可能残留已不存在的 deal_id。
     db.prepare(
       'DELETE FROM deliveries WHERE deal_id NOT IN (SELECT id FROM deals)',
-    ).run();
-    db.prepare(
-      'DELETE FROM vector_match_log WHERE deal_id NOT IN (SELECT id FROM deals)',
     ).run();
     optimizeSearchIndex(db);
   }
@@ -926,7 +938,6 @@ export function pruneDeals(): number {
 /**
  * 清理运行时产生的日志型数据，避免长期运行后无限增长。
  * - deliveries：已结束且超过保留天数的记录
- * - vector_match_log：超过保留天数的匹配记录
  * - fetch_runs：仅保留最近若干轮
  */
 export function pruneRuntimeRecords(options?: {
@@ -954,9 +965,7 @@ export function pruneRuntimeRecords(options?: {
        WHERE status IN ('sent', 'failed', 'skipped')
          AND COALESCE(sent_at, created_at) < ?`,
     ).run(finishedCutoff);
-    db.prepare('DELETE FROM vector_match_log WHERE created_at < ?').run(
-      logCutoff,
-    );
+    void logCutoff;
     // 子查询返回 NULL 时（不足 keepFetchRuns 条）不会删除任何行。
     db.prepare(
       `DELETE FROM fetch_runs
@@ -1739,6 +1748,7 @@ export function saveSourceSettings(items: SourceSettingsInput[]): void {
         name = COALESCE(?, name),
         url = COALESCE(?, url),
         kind = COALESCE(?, kind),
+        proxy = COALESCE(?, proxy),
         updated_at = ?
     WHERE id = ?
   `);
@@ -1753,6 +1763,7 @@ export function saveSourceSettings(items: SourceSettingsInput[]): void {
         item.name ?? null,
         item.url ?? null,
         item.kind ?? null,
+        item.proxy ?? null,
         now,
         item.id,
       );
@@ -1808,6 +1819,7 @@ export function getAdminData(): AdminBaseData {
       refreshMinutes: source.refreshMinutes,
       activeCount: countMap.get(source.id) ?? 0,
       builtin: source.builtin,
+      proxy: source.proxy,
     };
   });
 
@@ -2822,11 +2834,13 @@ export function setInviteCodeDisabled(id: number, disabled: boolean): boolean {
   );
 }
 
+/**
+ * 删除邀请码。已使用过的码也允许删除：users 表只保存邀请码文本，没有外键，
+ * 删除后已注册用户的来源记录仍然保留，不影响账号与登录。
+ */
 export function deleteInviteCode(id: number): boolean {
   return (
-    getDb()
-      .prepare('DELETE FROM invite_codes WHERE id = ? AND used_count = 0')
-      .run(id).changes > 0
+    getDb().prepare('DELETE FROM invite_codes WHERE id = ?').run(id).changes > 0
   );
 }
 
@@ -4368,293 +4382,4 @@ export function getRelatedDeals(
     title: row.title.trim(),
     source: row.source,
   }));
-}
-
-
-/* ------------------------------------------------------------------ *
- * 订阅向量匹配（关键词向量、文章向量与灰度日志）
- * ------------------------------------------------------------------ */
-
-export interface KeywordVectorRecord {
-  keyword: string;
-  vector: Buffer;
-  dims: number;
-}
-
-export interface DealVectorInput {
-  id: number;
-  title: string;
-  ai_title: string | null;
-  tags: string;
-}
-
-/** 需要补算向量的启用关键词（缺失或模型版本不一致）。 */
-export function listKeywordsNeedingVector(
-  model: string,
-  limit = 200,
-): string[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT DISTINCT LOWER(TRIM(s.keyword)) AS keyword
-       FROM subscriptions s
-       JOIN users u ON u.id = s.user_id AND u.disabled = 0
-       LEFT JOIN keyword_vectors v
-         ON v.keyword = LOWER(TRIM(s.keyword)) AND v.model = ?
-       WHERE s.enabled = 1
-         AND LENGTH(TRIM(s.keyword)) >= 2
-         AND v.keyword IS NULL
-       ORDER BY keyword ASC
-       LIMIT ?`,
-    )
-    .all(model, Math.min(Math.max(limit, 1), 500)) as { keyword: string }[];
-
-  return rows.map((row) => row.keyword);
-}
-
-/** 写入关键词向量，并同步订阅引用计数。 */
-export function upsertKeywordVector(
-  keyword: string,
-  vector: Buffer,
-  dims: number,
-  model: string,
-): void {
-  const db = getDb();
-  const normalized = keyword.trim().toLowerCase();
-  const count = (
-    db
-      .prepare(
-        `SELECT COUNT(*) AS count
-         FROM subscriptions s
-         JOIN users u ON u.id = s.user_id AND u.disabled = 0
-         WHERE s.enabled = 1 AND LOWER(TRIM(s.keyword)) = ?`,
-      )
-      .get(normalized) as { count: number }
-  ).count;
-
-  db.prepare(
-    `INSERT INTO keyword_vectors
-       (keyword, vector, dims, model, source_count, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(keyword) DO UPDATE SET
-       vector = excluded.vector,
-       dims = excluded.dims,
-       model = excluded.model,
-       source_count = excluded.source_count,
-       updated_at = excluded.updated_at`,
-  ).run(normalized, vector, dims, model, count, new Date().toISOString());
-}
-
-/** 读取指定模型的关键词向量，供内存缓存使用；限制条数避免无界载入。 */
-export function listKeywordVectors(
-  model: string,
-  limit = 5000,
-): KeywordVectorRecord[] {
-  return getDb()
-    .prepare(
-      `SELECT keyword, vector, dims FROM keyword_vectors
-       WHERE model = ?
-       ORDER BY source_count DESC, keyword
-       LIMIT ?`,
-    )
-    .all(model, Math.min(Math.max(limit, 1), 20_000)) as KeywordVectorRecord[];
-}
-
-/** 刷新引用计数，并回收 30 天内无人使用的旧向量。 */
-export function refreshKeywordVectorRefCounts(): void {
-  const db = getDb();
-  db.prepare(
-    `UPDATE keyword_vectors
-     SET source_count = (
-       SELECT COUNT(*) FROM subscriptions s
-       JOIN users u ON u.id = s.user_id AND u.disabled = 0
-       WHERE s.enabled = 1 AND LOWER(TRIM(s.keyword)) = keyword_vectors.keyword
-     )`,
-  ).run();
-  db.prepare(
-    `DELETE FROM keyword_vectors
-     WHERE source_count = 0 AND updated_at < ?`,
-  ).run(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
-}
-
-/** 需要补算向量的文章：来源可见、未过期、最近入库。 */
-export function listDealsNeedingVector(
-  model: string,
-  sinceIso: string,
-  limit = 20,
-): DealVectorInput[] {
-  return getDb()
-    .prepare(
-      `SELECT d.id,
-              d.title,
-              d.ai_title,
-              d.tags
-       FROM deals d
-       JOIN sources s ON s.id = d.source AND s.state = 'active' AND s.enabled = 1
-       WHERE (d.expires_at IS NULL OR d.expires_at > ?)
-         AND d.first_seen_at >= ?
-         AND (d.vector_at IS NULL OR d.vector_model != ?)
-       ORDER BY d.id DESC
-       LIMIT ?`,
-    )
-    .all(
-      new Date().toISOString(),
-      sinceIso,
-      model,
-      Math.min(Math.max(limit, 1), 100),
-    ) as DealVectorInput[];
-}
-
-export function saveDealVector(
-  dealId: number,
-  vector: Buffer,
-  model: string,
-): void {
-  getDb()
-    .prepare(
-      `UPDATE deals SET vector = ?, vector_model = ?, vector_at = ? WHERE id = ?`,
-    )
-    .run(vector, model, new Date().toISOString(), dealId);
-}
-
-export function getDealVector(
-  dealId: number,
-): { vector: Buffer; model: string } | null {
-  const row = getDb()
-    .prepare(
-      `SELECT vector, vector_model AS model FROM deals WHERE id = ? AND vector IS NOT NULL`,
-    )
-    .get(dealId) as { vector: Buffer; model: string } | undefined;
-  return row ?? null;
-}
-
-export function listEnabledSubscriptions(): {
-  id: number;
-  user_id: number;
-  keyword: string;
-}[] {
-  return getDb()
-    .prepare(
-      `SELECT s.id, s.user_id, s.keyword
-       FROM subscriptions s
-       JOIN users u ON u.id = s.user_id
-       WHERE s.enabled = 1 AND u.disabled = 0`,
-    )
-    .all() as { id: number; user_id: number; keyword: string }[];
-}
-
-/** 按用户去重后写入订阅投递记录，返回新增行数。 */
-export function insertVectorDeliveries(
-  dealId: number,
-  matches: { subscriptionId: number; userId: number }[],
-): number {
-  if (matches.length === 0) return 0;
-
-  const db = getDb();
-  const userIds = [...new Set(matches.map((item) => item.userId))];
-  const channels = db
-    .prepare(
-      `SELECT id, user_id FROM channels
-       WHERE enabled = 1 AND user_id IN (${userIds.map(() => '?').join(', ')})`,
-    )
-    .all(...userIds) as { id: number; user_id: number }[];
-
-  const byUser = new Map<number, number[]>();
-  for (const channel of channels) {
-    const list = byUser.get(channel.user_id) ?? [];
-    list.push(channel.id);
-    byUser.set(channel.user_id, list);
-  }
-
-  const insert = db.prepare(
-    `INSERT OR IGNORE INTO deliveries
-       (user_id, subscription_id, channel_id, deal_id, created_at)
-     SELECT ?, ?, ?, ?, ?
-     WHERE NOT EXISTS (
-       SELECT 1 FROM deliveries
-       WHERE user_id = ? AND channel_id = ? AND deal_id = ?
-     )`,
-  );
-  const now = new Date().toISOString();
-  let created = 0;
-
-  const write = db.transaction(() => {
-    for (const match of matches) {
-      for (const channelId of byUser.get(match.userId) ?? []) {
-        created += insert.run(
-          match.userId,
-          match.subscriptionId,
-          channelId,
-          dealId,
-          now,
-          match.userId,
-          channelId,
-          dealId,
-        ).changes;
-      }
-    }
-  });
-  write();
-
-  return created;
-}
-
-export function logVectorMatches(
-  entries: {
-    dealId: number;
-    keyword: string;
-    userId: number;
-    score: number;
-    pushed: boolean;
-  }[],
-): void {
-  if (entries.length === 0) return;
-
-  const insert = getDb().prepare(
-    `INSERT OR IGNORE INTO vector_match_log
-       (deal_id, keyword, user_id, score, pushed, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  );
-  const now = new Date().toISOString();
-  const write = getDb().transaction(() => {
-    for (const entry of entries) {
-      insert.run(
-        entry.dealId,
-        entry.keyword,
-        entry.userId,
-        entry.score,
-        entry.pushed ? 1 : 0,
-        now,
-      );
-    }
-  });
-  write();
-}
-
-export function readVectorStats(): {
-  keywords: number;
-  deals: number;
-  matchesToday: number;
-  pushedToday: number;
-} {
-  const db = getDb();
-  const today = new Date().toISOString().slice(0, 10);
-  const keywordRow = db
-    .prepare(`SELECT COUNT(*) AS count FROM keyword_vectors`)
-    .get() as { count: number };
-  const dealRow = db
-    .prepare(`SELECT COUNT(*) AS count FROM deals WHERE vector IS NOT NULL`)
-    .get() as { count: number };
-  const logRow = db
-    .prepare(
-      `SELECT COUNT(*) AS count, COALESCE(SUM(pushed), 0) AS pushed
-       FROM vector_match_log WHERE created_at >= ?`,
-    )
-    .get(`${today}T00:00:00.000Z`) as { count: number; pushed: number };
-
-  return {
-    keywords: keywordRow.count,
-    deals: dealRow.count,
-    matchesToday: logRow.count,
-    pushedToday: logRow.pushed,
-  };
 }

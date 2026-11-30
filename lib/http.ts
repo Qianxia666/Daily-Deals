@@ -3,6 +3,13 @@ import { isIP } from 'node:net';
 import { ProxyAgent, Agent, fetch as undiciFetch } from 'undici';
 import type { Dispatcher } from 'undici';
 import { getRuntimeEnvRaw } from './runtime-settings';
+import {
+  currentSourceId,
+  currentSourceProxy,
+  getResinDispatcher,
+  resolveProxyPlan,
+  type SourceProxy,
+} from './proxy';
 import { SOURCE_TIMEOUT_MS } from './sources';
 
 const MAX_TEXT_BYTES = 5 * 1024 * 1024;
@@ -181,36 +188,47 @@ export interface RequestOptions {
   method?: string;
   headers?: HeadersInit;
   body?: string;
+  /** 来源级代理偏好；不传则沿用抓取上下文（默认跟随全局）。 */
+  proxy?: SourceProxy;
 }
 
-/** 通用请求，返回原始 Response；由调用方决定如何处理状态码与响应体。 */
-export async function request(
-  url: string,
-  init: RequestOptions = {},
-  timeoutMs: number = SOURCE_TIMEOUT_MS,
-) {
-  let headers = new Headers(init.headers);
-  if (!headers.has('User-Agent')) headers.set('User-Agent', USER_AGENT);
-  if (!headers.has('Accept')) {
-    headers.set(
-      'Accept',
-      'application/rss+xml, application/atom+xml, application/xml, text/xml, application/json;q=0.9, text/plain;q=0.8, */*;q=0.7',
-    );
-  }
-  if (!headers.has('Accept-Language')) {
-    headers.set('Accept-Language', 'zh-CN,zh;q=0.9,en;q=0.8');
-  }
+/** 这些状态码通常代表被墙、被限流或被站点拦截，值得换出口再试一次。 */
+const RETRYABLE_STATUS = new Set([403, 407, 429, 451, 500, 502, 503, 504]);
 
-  let headerRecord: Record<string, string> = {};
-  headers.forEach((value, key) => {
-    headerRecord[key] = value;
-  });
+/** 网络层失败（超时、连接重置、DNS 污染）才回退代理；校验类错误不重试。 */
+function isRetryableFailure(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error.name === 'TimeoutError' || error.name === 'AbortError') return true;
+  if (error.message === 'fetch failed') return true;
+  if (/^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|EPIPE|UND_ERR)/.test(error.message)) {
+    return true;
+  }
+  const code = (error as Error & { code?: string }).code ?? '';
+  return /^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|EPIPE)$/.test(code);
+}
 
-  const dispatcher = getOutboundDispatcher();
-  // 无代理时使用连接级校验的 Agent，避免校验与实际解析之间的重绑定。
+interface ExecuteOptions {
+  url: string;
+  init: RequestOptions;
+  headerRecord: Record<string, string>;
+  deadline: number;
+  /** 指定 dispatcher；undefined 表示按常规逻辑（OUTBOUND_PROXY 或直连 Agent）。 */
+  dispatcher?: Dispatcher | null;
+}
+
+async function execute({
+  url,
+  init,
+  headerRecord: initialHeaders,
+  deadline,
+  dispatcher,
+}: ExecuteOptions) {
+  let headerRecord = initialHeaders;
+  // 未指定 dispatcher 时沿用原逻辑：显式代理优先，否则用连接级校验的 Agent。
   const requestDispatcher =
-    dispatcher ?? (allowPrivateFetch() ? null : getPinnedAgent());
-  const deadline = Date.now() + timeoutMs;
+    dispatcher === undefined
+      ? getOutboundDispatcher() ?? (allowPrivateFetch() ? null : getPinnedAgent())
+      : dispatcher;
   let current = await assertPublicUrl(url);
   let currentMethod = init.method ?? 'GET';
   let currentBody = init.body;
@@ -259,6 +277,95 @@ export async function request(
   }
 
   throw new Error('重定向次数过多');
+}
+
+/**
+ * 通用请求，返回原始 Response；由调用方决定如何处理状态码与响应体。
+ *
+ * 代理策略由来源偏好 + 全局 Resin 开关决定：
+ * - direct：直连（若显式配置了 OUTBOUND_PROXY 则走该代理）
+ * - resin：全部经 Resin 出口
+ * - auto：先直连，网络失败或被拦时自动换 Resin 重试一次
+ */
+export async function request(
+  url: string,
+  init: RequestOptions = {},
+  timeoutMs: number = SOURCE_TIMEOUT_MS,
+) {
+  let headers = new Headers(init.headers);
+  if (!headers.has('User-Agent')) headers.set('User-Agent', USER_AGENT);
+  if (!headers.has('Accept')) {
+    headers.set(
+      'Accept',
+      'application/rss+xml, application/atom+xml, application/xml, text/xml, application/json;q=0.9, text/plain;q=0.8, */*;q=0.7',
+    );
+  }
+  if (!headers.has('Accept-Language')) {
+    headers.set('Accept-Language', 'zh-CN,zh;q=0.9,en;q=0.8');
+  }
+
+  const headerRecord: Record<string, string> = {};
+  headers.forEach((value, key) => {
+    headerRecord[key] = value;
+  });
+
+  const plan = resolveProxyPlan(init.proxy ?? currentSourceProxy());
+  const deadline = Date.now() + timeoutMs;
+  const method = (init.method ?? 'GET').toUpperCase();
+  const retryableMethod = method === 'GET' || method === 'HEAD';
+
+  if (plan === 'resin') {
+    const resin = getResinDispatcher();
+    if (!resin) throw new Error('Resin 代理不可用（未启用或地址配置有误）');
+    return execute({ url, init, headerRecord, deadline, dispatcher: resin });
+  }
+
+  const direct = () => execute({ url, init, headerRecord, deadline });
+
+  if (plan !== 'auto') return direct();
+
+  let response: Awaited<ReturnType<typeof execute>> | null = null;
+  let directError: unknown = null;
+  try {
+    response = await direct();
+  } catch (error) {
+    directError = error;
+    if (!isRetryableFailure(error)) throw error;
+  }
+
+  const needRetry =
+    (directError !== null || (response && RETRYABLE_STATUS.has(response.status))) &&
+    retryableMethod;
+  if (!needRetry) {
+    if (directError) throw directError;
+    return response as Awaited<ReturnType<typeof execute>>;
+  }
+
+  const resin = getResinDispatcher();
+  if (!resin) {
+    if (directError) throw directError;
+    return response as Awaited<ReturnType<typeof execute>>;
+  }
+
+  await response?.body?.cancel();
+  const sourceId = currentSourceId();
+  console.warn(
+    `[proxy] 直连失败，改走 Resin 重试：${new URL(url).host}${
+      sourceId ? `（来源 ${sourceId}）` : ''
+    }${directError ? ` · ${directError instanceof Error ? directError.message : directError}` : ` · HTTP ${response?.status}`}`,
+  );
+  try {
+    return await execute({
+      url,
+      init,
+      headerRecord,
+      deadline: Math.max(deadline, Date.now() + timeoutMs / 2),
+      dispatcher: resin,
+    });
+  } catch (error) {
+    if (directError) throw directError;
+    throw error;
+  }
 }
 
 function normalizeCharset(label: string): string {
@@ -329,7 +436,7 @@ export async function readResponseText(
 
 export async function fetchText(
   url: string,
-  init: { headers?: HeadersInit } = {},
+  init: { headers?: HeadersInit; proxy?: SourceProxy } = {},
   timeoutMs: number = SOURCE_TIMEOUT_MS,
 ): Promise<string> {
   const response = await request(url, init, timeoutMs);
@@ -337,6 +444,48 @@ export async function fetchText(
     throw new HttpError(response.status);
   }
   return readResponseText(response);
+}
+
+/** 管理后台「测试 Resin」用：经代理出口请求一次 ipify，返回出口 IP 与耗时。 */
+export async function probeResinProxy(): Promise<{
+  ok: boolean;
+  exitIp?: string;
+  latencyMs?: number;
+  error?: string;
+}> {
+  const dispatcher = getResinDispatcher();
+  if (!dispatcher) {
+    return { ok: false, error: 'Resin 未启用或地址配置有误' };
+  }
+  const started = Date.now();
+  try {
+    const target = await assertPublicUrl('https://api.ipify.org?format=json');
+    const response = await undiciFetch(target, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+      signal: AbortSignal.timeout(15_000),
+      dispatcher,
+    });
+    const latencyMs = Date.now() - started;
+    if (!response.ok) {
+      await response.body?.cancel();
+      return { ok: false, latencyMs, error: `HTTP ${response.status}` };
+    }
+    const text = (await response.text()).trim();
+    let exitIp = text;
+    try {
+      const parsed = JSON.parse(text) as { ip?: string };
+      if (parsed.ip) exitIp = parsed.ip;
+    } catch {
+      // 纯文本时保持原样。
+    }
+    return { ok: true, exitIp, latencyMs };
+  } catch (error) {
+    return {
+      ok: false,
+      latencyMs: Date.now() - started,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
 export function describeFetchError(
