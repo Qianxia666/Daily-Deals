@@ -1108,6 +1108,52 @@ const FIELDS: RuntimeFieldDef[] = [
     max: 8,
   },
   {
+    key: 'NEAR_DUP_ENABLED',
+    label: '相似标题判重',
+    group: '抓取与去重',
+    description:
+      '入库时用标题相似度 + 价格指纹判断是否同一条优惠，纯本地计算不花 AI；关闭后只保留链接/标题完全一致的判重。',
+    type: 'select',
+    defaultValue: 'true',
+    options: [
+      { value: 'true', label: '开启' },
+      { value: 'false', label: '关闭' },
+    ],
+  },
+  {
+    key: 'NEAR_DUP_SIMILARITY',
+    label: '相似判重阈值（有价格）',
+    group: '抓取与去重',
+    description:
+      '两条都能解析出价格时，标题相似度达到该值且价差在容忍范围内才合并，默认 0.86。调高更保守（更少合并）。',
+    type: 'number',
+    defaultValue: '0.86',
+    min: 0.7,
+    max: 0.99,
+  },
+  {
+    key: 'NEAR_DUP_SIMILARITY_NO_PRICE',
+    label: '相似判重阈值（无价格）',
+    group: '抓取与去重',
+    description:
+      '任一条没有价格时要求的相似度，默认 0.93；价格缺失时提高门槛，避免把不同商品误合并。',
+    type: 'number',
+    defaultValue: '0.93',
+    min: 0.7,
+    max: 1,
+  },
+  {
+    key: 'NEAR_DUP_PRICE_TOLERANCE',
+    label: '相似判重价差容忍度',
+    group: '抓取与去重',
+    description:
+      '两条价格相对差在此范围内视为同价，默认 0.05（5%）。0.23 表示允许 23% 的价差。',
+    type: 'number',
+    defaultValue: '0.05',
+    min: 0,
+    max: 0.5,
+  },
+  {
     key: 'DIGEST_SITE_MAX_PER_TAG',
     label: '全站汇总单品类上限',
     group: '用户与订阅',

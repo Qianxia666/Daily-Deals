@@ -81,3 +81,38 @@ export function canonicalLinkKey(link: string): string {
 
 /** 归一化标题达到这个长度才参与判重，避免「红包」「优惠」这类短标题误杀。 */
 export const MIN_TITLE_KEY_LENGTH = 10;
+
+/** 从标题里抽价格（元），用于相似判重时避免把不同价位的商品合并。 */
+export function extractPrice(title: string): number | null {
+  const text = title.normalize('NFKC');
+  const patterns = [
+    /[¥￥]\s*(\d+(?:\.\d+)?)/,
+    /(\d+(?:\.\d+)?)\s*(?:元|块钱|块)/,
+  ];
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    const value = Number(match[1]);
+    if (Number.isFinite(value) && value > 0) return value;
+  }
+  return null;
+}
+
+/** 标题的字符二元组，用于相似度计算（中文标题上比分词更稳）。 */
+export function titleBigrams(key: string): Set<string> {
+  const grams = new Set<string>();
+  for (let index = 0; index < key.length - 1; index += 1) {
+    grams.add(key.slice(index, index + 2));
+  }
+  return grams;
+}
+
+export function jaccard(left: Set<string>, right: Set<string>): number {
+  if (left.size === 0 || right.size === 0) return 0;
+  let shared = 0;
+  const [small, large] = left.size <= right.size ? [left, right] : [right, left];
+  for (const gram of small) {
+    if (large.has(gram)) shared += 1;
+  }
+  return shared / (left.size + right.size - shared);
+}

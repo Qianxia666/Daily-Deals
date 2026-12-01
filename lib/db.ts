@@ -50,8 +50,11 @@ import {
 import { getTagRunProgress } from './tag-progress';
 import {
   canonicalLinkKey,
+  extractPrice,
+  jaccard,
   MIN_TITLE_KEY_LENGTH,
   normalizeDealTitle,
+  titleBigrams,
 } from './text';
 import { expandKeyword, hasExpansion } from './keyword-expand';
 
@@ -424,7 +427,22 @@ export type DealsSnapshot = Omit<
 
 const globalForDb = globalThis as typeof globalThis & {
   __dailyDealsDb?: Database.Database;
+  __nearDupIndex?: NearDupIndex;
 };
+
+/** 相似判重用的内存索引（最近 7 天标题的二元组倒排）。 */
+interface NearDupEntry {
+  id: number;
+  key: string;
+  price: number | null;
+  grams: Set<string>;
+}
+
+interface NearDupIndex {
+  builtAt: number;
+  entries: NearDupEntry[];
+  index: Map<string, number[]>;
+}
 
 function readSearchIndexMaxChars(db: Database.Database): number {
   const row = db
@@ -839,7 +857,183 @@ export function resetNewFlags(sourceIds?: string[]): void {
     .run(...sourceIds);
 }
 
-/** 按原文链接去重写入；仅首次出现的链接标记为本轮新增。 */
+/** 读取 0~1 之间的小数配置（相似度阈值一类），与整数版 readRuntimeNumber 区分。 */
+function readRuntimeFloat(
+  db: Database.Database,
+  key: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const row = db
+    .prepare('SELECT value FROM settings WHERE key = ?')
+    .get(`env:${key}`) as { value: string } | undefined;
+  const raw = row?.value ?? process.env[key] ?? '';
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return fallback;
+  return Math.min(Math.max(value, min), max);
+}
+
+function readRuntimeBoolean(
+  db: Database.Database,
+  key: string,
+  fallback: boolean,
+): boolean {
+  const row = db
+    .prepare('SELECT value FROM settings WHERE key = ?')
+    .get(`env:${key}`) as { value: string } | undefined;
+  const raw = (row?.value ?? process.env[key] ?? '').trim().toLowerCase();
+  if (!raw) return fallback;
+  return raw === 'true' || raw === '1' || raw === 'on';
+}
+
+const NEAR_DUP_TTL_MS = 10 * 60 * 1000;
+/** 一个二元组被过多条目共用（如「优惠」）时不参与候选召回，避免退化成全表比较。 */
+const NEAR_DUP_COMMON_GRAM = 400;
+
+function buildNearDupIndex(db: Database.Database): NearDupIndex {
+  const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const rows = db
+    .prepare(
+      `SELECT id, title, title_key FROM deals
+       WHERE dup_of IS NULL
+         AND first_seen_at >= ?
+         AND title_key <> ''
+         AND length(title_key) >= ?
+       ORDER BY id DESC
+       LIMIT 8000`,
+    )
+    .all(since, MIN_TITLE_KEY_LENGTH) as {
+    id: number;
+    title: string;
+    title_key: string;
+  }[];
+
+  const entries: NearDupEntry[] = [];
+  const index = new Map<string, number[]>();
+  for (const row of rows) {
+    const grams = titleBigrams(row.title_key);
+    const entry: NearDupEntry = {
+      id: row.id,
+      key: row.title_key,
+      price: extractPrice(row.title),
+      grams,
+    };
+    const position = entries.length;
+    entries.push(entry);
+    for (const gram of grams) {
+      const bucket = index.get(gram);
+      if (bucket) bucket.push(position);
+      else index.set(gram, [position]);
+    }
+  }
+  return { builtAt: Date.now(), entries, index };
+}
+
+function getNearDupIndex(db: Database.Database): NearDupIndex {
+  const cached = globalForDb.__nearDupIndex;
+  if (cached && Date.now() - cached.builtAt < NEAR_DUP_TTL_MS) return cached;
+  const built = buildNearDupIndex(db);
+  globalForDb.__nearDupIndex = built;
+  return built;
+}
+
+function addNearDupEntry(id: number, key: string, price: number | null): void {
+  const cached = globalForDb.__nearDupIndex;
+  if (!cached) return;
+  const grams = titleBigrams(key);
+  const position = cached.entries.length;
+  cached.entries.push({ id, key, price, grams });
+  for (const gram of grams) {
+    const bucket = cached.index.get(gram);
+    if (bucket) bucket.push(position);
+    else cached.index.set(gram, [position]);
+  }
+}
+
+/**
+ * 相似判重：归一化标题的二元组 Jaccard 相似度 + 价格指纹。
+ * - 双方都能解析出价格：相似度 ≥ SIMILARITY 且价差 ≤ 容忍度才判重；
+ * - 任一方没有价格（很多帖子只写「限时领取」）：要求更高的相似度才判重。
+ * 全部本地计算，不花 AI token；阈值可在后台调整。
+ */
+export interface NearDupConfig {
+  enabled: boolean;
+  simWithPrice: number;
+  simWithoutPrice: number;
+  tolerance: number;
+}
+
+function readNearDupConfig(db: Database.Database): NearDupConfig {
+  return {
+    enabled: readRuntimeBoolean(db, 'NEAR_DUP_ENABLED', true),
+    simWithPrice: readRuntimeFloat(db, 'NEAR_DUP_SIMILARITY', 0.86, 0.7, 0.99),
+    simWithoutPrice: readRuntimeFloat(
+      db,
+      'NEAR_DUP_SIMILARITY_NO_PRICE',
+      0.93,
+      0.7,
+      1,
+    ),
+    tolerance: readRuntimeFloat(db, 'NEAR_DUP_PRICE_TOLERANCE', 0.05, 0, 0.5),
+  };
+}
+
+function findNearDuplicate(
+  db: Database.Database,
+  titleKey: string,
+  price: number | null,
+  config: NearDupConfig,
+): number | null {
+  if (!config.enabled) return null;
+  if (titleKey.length < MIN_TITLE_KEY_LENGTH) return null;
+
+  const simWithPrice = config.simWithPrice;
+  const simWithoutPrice = config.simWithoutPrice;
+  const tolerance = config.tolerance;
+
+  const target = titleBigrams(titleKey);
+  const index = getNearDupIndex(db);
+
+  const shared = new Map<number, number>();
+  for (const gram of target) {
+    const bucket = index.index.get(gram);
+    if (!bucket || bucket.length > NEAR_DUP_COMMON_GRAM) continue;
+    for (const position of bucket) {
+      shared.set(position, (shared.get(position) ?? 0) + 1);
+    }
+  }
+
+  let bestId: number | null = null;
+  let bestSim = 0;
+  for (const [position, count] of shared) {
+    if (count < 3) continue;
+    const entry = index.entries[position];
+    if (!entry) continue;
+    const sim = jaccard(target, entry.grams);
+    if (sim < simWithPrice) continue;
+
+    let matched = false;
+    if (price !== null && entry.price !== null) {
+      const gap = Math.abs(price - entry.price) / Math.max(price, entry.price);
+      matched = gap <= tolerance;
+    } else {
+      matched = sim >= simWithoutPrice;
+    }
+    if (matched && sim > bestSim) {
+      bestSim = sim;
+      bestId = entry.id;
+    }
+  }
+  return bestId;
+}
+
+/**
+ * 写入抓取结果。三层去重依次生效：
+ * 1) 原文链接（唯一索引）；
+ * 2) 归一化链接 link_key 或归一化标题 title_key（完全相同）；
+ * 3) 相似标题 + 价格指纹（near-dup），只刷新原条目的 last_seen_at。
+ */
 export function upsertDeals(deals: RawDeal[]): number {
   const db = getDb();
   const now = new Date().toISOString();
@@ -896,9 +1090,11 @@ export function upsertDeals(deals: RawDeal[]): number {
     'UPDATE deals SET last_seen_at = ? WHERE id = ?',
   );
   const titleSince = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const nearDupConfig = readNearDupConfig(db);
 
   const write = db.transaction((items: RawDeal[]) => {
     let inserted = 0;
+    let nearDupes = 0;
 
     for (const item of items) {
       const titleKey = normalizeDealTitle(item.title);
@@ -961,6 +1157,15 @@ export function upsertDeals(deals: RawDeal[]): number {
         continue;
       }
 
+      // 相似判重：标题写法不同但指的是同一件商品（二元组相似度 + 价格指纹）。
+      const price = extractPrice(item.title);
+      const nearId = findNearDuplicate(db, titleKey, price, nearDupConfig);
+      if (nearId !== null) {
+        touchExisting.run(now, nearId);
+        nearDupes += 1;
+        continue;
+      }
+
       const result = insertDeal.run(
         item.link,
         item.title,
@@ -975,10 +1180,15 @@ export function upsertDeals(deals: RawDeal[]): number {
       );
       inserted += result.changes;
       if (result.changes > 0) {
-        indexDealById(db, Number(result.lastInsertRowid), searchMaxChars);
+        const newId = Number(result.lastInsertRowid);
+        indexDealById(db, newId, searchMaxChars);
+        addNearDupEntry(newId, titleKey, price);
       }
     }
 
+    if (nearDupes > 0) {
+      console.log(`[dedupe] 相似判重：${nearDupes} 条标题不同但内容相同，已合并`);
+    }
     return inserted;
   });
 
