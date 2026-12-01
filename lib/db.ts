@@ -48,6 +48,11 @@ import {
   type SearchScopeOptions,
 } from './search-index';
 import { getTagRunProgress } from './tag-progress';
+import {
+  canonicalLinkKey,
+  MIN_TITLE_KEY_LENGTH,
+  normalizeDealTitle,
+} from './text';
 import { expandKeyword, hasExpansion } from './keyword-expand';
 
 const SCHEMA = `
@@ -445,6 +450,7 @@ function getDb(): Database.Database {
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
   migrate(db);
+  dedupeMigration(db);
   ensureSources(db);
   ensureSearchIndex(db, readSearchIndexMaxChars(db));
 
@@ -472,6 +478,9 @@ function migrate(db: Database.Database): void {
     ['entities', "TEXT NOT NULL DEFAULT '[]'"],
     ['ai_tags_at', 'TEXT'],
     ['body_fetched_at', 'TEXT'],
+    ['title_key', 'TEXT'],
+    ['link_key', 'TEXT'],
+    ['dup_of', 'INTEGER'],
   ];
 
   for (const [name, type] of additions) {
@@ -527,6 +536,85 @@ function migrate(db: Database.Database): void {
     } catch (error) {
       console.warn(`[db] 移除 ${column} 字段失败，已忽略`, error);
     }
+  }
+}
+
+/**
+ * 判重键迁移：
+ * 1) 补索引；
+ * 2) 给历史条目回填 title_key / link_key；
+ * 3) 把历史上已经重复的条目标记为 dup_of（不删行，避免老汇总链接失效），
+ *    并把它们排队中的投递标成 skipped，避免重复推送。
+ *
+ * 全过程幂等，重复启动只会处理还没回填/还没标记的部分。
+ */
+function dedupeMigration(db: Database.Database): void {
+  db.exec(
+    'CREATE INDEX IF NOT EXISTS idx_deals_title_key ON deals(title_key)',
+  );
+  db.exec('CREATE INDEX IF NOT EXISTS idx_deals_link_key ON deals(link_key)');
+
+  const pending = db
+    .prepare(
+      'SELECT id, title, link FROM deals WHERE title_key IS NULL OR link_key IS NULL',
+    )
+    .all() as { id: number; title: string; link: string }[];
+  if (pending.length > 0) {
+    const update = db.prepare(
+      'UPDATE deals SET title_key = ?, link_key = ? WHERE id = ?',
+    );
+    const write = db.transaction((rows: typeof pending) => {
+      for (const row of rows) {
+        update.run(
+          normalizeDealTitle(row.title),
+          canonicalLinkKey(row.link),
+          row.id,
+        );
+      }
+    });
+    write(pending);
+    console.log(`[dedupe] 判重键回填 ${pending.length} 条`);
+  }
+
+  // 同一归一化标题、且长度足够的重复条目，保留最早入库的那条，其余标记 dup_of。
+  const groups = db
+    .prepare(
+      `SELECT title_key, MIN(id) AS keep, COUNT(*) AS count
+       FROM deals
+       WHERE dup_of IS NULL
+         AND title_key IS NOT NULL
+         AND length(title_key) >= ?
+       GROUP BY title_key
+       HAVING count > 1`,
+    )
+    .all(MIN_TITLE_KEY_LENGTH) as {
+    title_key: string;
+    keep: number;
+    count: number;
+  }[];
+  if (groups.length === 0) return;
+
+  const mark = db.prepare(
+    `UPDATE deals SET dup_of = ?
+     WHERE title_key = ? AND dup_of IS NULL AND id <> ?`,
+  );
+  const skipPending = db.prepare(
+    `UPDATE deliveries SET status = 'skipped', error = 'duplicate'
+     WHERE deal_id IN (SELECT id FROM deals WHERE dup_of = ?) AND status = 'pending'`,
+  );
+  let marked = 0;
+  const write = db.transaction((rows: typeof groups) => {
+    for (const group of rows) {
+      const changes = mark.run(group.keep, group.title_key, group.keep).changes;
+      if (changes > 0) {
+        marked += changes;
+        skipPending.run(group.keep);
+      }
+    }
+  });
+  write(groups);
+  if (marked > 0) {
+    console.log(`[dedupe] 历史重复条目 ${marked} 条已折叠为同一条`);
   }
 }
 
@@ -780,21 +868,42 @@ export function upsertDeals(deals: RawDeal[]): number {
         ai_tags_at = ?,
         ai_value = ?,
         ai_action = ?,
-        ai_attempts = ?
+        ai_attempts = ?,
+        title_key = ?
     WHERE link = ?
   `);
   const insertDeal = db.prepare(`
     INSERT INTO deals (
       link, title, description, source,
-      expires_at, published_at, is_new, first_seen_at, last_seen_at
-    ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+      expires_at, published_at, is_new, first_seen_at, last_seen_at,
+      title_key, link_key
+    ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
     ON CONFLICT(link) DO NOTHING
   `);
+
+  // 归一化判重：链接去掉锚点/追踪参数后相同，或标题归一化后完全相同（≥10 字），
+  // 都视为同一条优惠，只刷新 last_seen_at，不再插入新行。
+  const findByLinkKey = db.prepare(
+    'SELECT id FROM deals WHERE link_key = ? AND dup_of IS NULL ORDER BY id ASC LIMIT 1',
+  );
+  const findByTitleKey = db.prepare(
+    `SELECT id FROM deals
+     WHERE title_key = ? AND title_key <> '' AND dup_of IS NULL
+       AND COALESCE(NULLIF(first_seen_at, ''), last_seen_at) >= ?
+     ORDER BY id ASC LIMIT 1`,
+  );
+  const touchExisting = db.prepare(
+    'UPDATE deals SET last_seen_at = ? WHERE id = ?',
+  );
+  const titleSince = new Date(Date.now() - 7 * 86_400_000).toISOString();
 
   const write = db.transaction((items: RawDeal[]) => {
     let inserted = 0;
 
     for (const item of items) {
+      const titleKey = normalizeDealTitle(item.title);
+      const linkKey = canonicalLinkKey(item.link);
+
       const existing = findExisting.get(item.link) as
         | ExistingDealRow
         | undefined;
@@ -831,9 +940,24 @@ export function upsertDeals(deals: RawDeal[]): number {
           contentChanged ? null : existing.ai_value,
           contentChanged ? null : existing.ai_action,
           contentChanged ? 0 : existing.ai_attempts,
+          titleKey,
           item.link,
         );
         indexDealById(db, existing.id, searchMaxChars);
+        continue;
+      }
+
+      // 链接变体（#reply2、?utm_source=…）或同标题重复：只把原条目算作“再次出现”。
+      const sameLink = findByLinkKey.get(linkKey) as { id: number } | undefined;
+      const sameTitle =
+        titleKey.length >= 10 && !sameLink
+          ? (findByTitleKey.get(titleKey, titleSince) as
+              | { id: number }
+              | undefined)
+          : undefined;
+      const twin = sameLink ?? sameTitle;
+      if (twin) {
+        touchExisting.run(now, twin.id);
         continue;
       }
 
@@ -846,6 +970,8 @@ export function upsertDeals(deals: RawDeal[]): number {
         item.publishedAt,
         now,
         now,
+        titleKey,
+        linkKey,
       );
       inserted += result.changes;
       if (result.changes > 0) {
@@ -1157,6 +1283,7 @@ export function getDealsSnapshot(): DealsSnapshot {
        FROM deals d
        WHERE (d.expires_at IS NULL OR d.expires_at > ?)
          AND d.first_seen_at >= ?
+         AND d.dup_of IS NULL
        ORDER BY COALESCE(d.published_at, d.first_seen_at) DESC,
                 d.id DESC
        LIMIT ?`,
@@ -1597,6 +1724,7 @@ export function getDealsList(query: DealsListQuery): DealsListResult {
   const clauses = [
     '(d.expires_at IS NULL OR d.expires_at > ?)',
     'd.first_seen_at >= ?',
+    'd.dup_of IS NULL',
     `d.source IN (${allowed.map(() => '?').join(', ')})`,
   ];
   const params: unknown[] = [now, retentionCutoff, ...allowed];
@@ -1917,6 +2045,7 @@ export function saveDealBody(
     `UPDATE deals
      SET title = COALESCE(?, title),
          description = ?,
+         title_key = COALESCE(?, title_key),
          body_fetched_at = ?,
          ai_title = NULL,
          ai_summary = NULL,
@@ -1931,7 +2060,14 @@ export function saveDealBody(
          entities = '[]',
          last_seen_at = ?
      WHERE id = ?`,
-  ).run(title, description, now, now, id);
+  ).run(
+    title,
+    description,
+    title ? normalizeDealTitle(title) : null,
+    now,
+    now,
+    id,
+  );
 
   indexDealById(db, id, readSearchIndexMaxChars(db));
 }
@@ -1956,6 +2092,7 @@ export function listDealsForAi(
       `SELECT id, title, description, source
        FROM deals
        WHERE ai_at IS NULL
+         AND dup_of IS NULL
          AND ai_attempts < ?
          AND (expires_at IS NULL OR expires_at > ?)
          AND (
@@ -2056,6 +2193,7 @@ export function listDealsMissingTags(
        FROM deals
        WHERE ai_summary IS NOT NULL
          AND ai_summary <> ''
+         AND dup_of IS NULL
          AND ${force ? '1 = 1' : 'ai_tags_at IS NULL'}
          AND (expires_at IS NULL OR expires_at > ?)
        ORDER BY is_new DESC, COALESCE(published_at, first_seen_at) DESC, id DESC
@@ -3370,6 +3508,7 @@ interface MatchDealRow {
   entities: string | null;
   expires_at: string | null;
   link: string;
+  title_key: string | null;
 }
 
 export interface PendingDelivery {
@@ -3575,9 +3714,10 @@ export function matchDealToSubscriptions(
   const deal = db
     .prepare(
       `SELECT id, title, ai_title, ai_summary, description, tags,
-              proposed_tags, entities, expires_at, link
+              proposed_tags, entities, expires_at, link, title_key
        FROM deals
        WHERE id = ?
+         AND dup_of IS NULL
          AND EXISTS (
            SELECT 1 FROM sources s
            WHERE s.id = deals.source AND s.state = 'active' AND s.enabled = 1
@@ -3649,7 +3789,37 @@ export function matchDealToSubscriptions(
       perUser.set(sub.user_id, { id: sub.id, user_id: sub.user_id });
     }
   }
-  const uniqueMatches = [...perUser.values()];
+  const uniqueMatchesBase = [...perUser.values()];
+
+  // 同一用户 7 天内已经为「同一条内容」建过投递（不论来自哪个订阅/渠道）就不再重复建，
+  // 避免同款商品因标题略有差异被推两遍。
+  const titleKey = deal.title_key ?? normalizeDealTitle(deal.title);
+  let uniqueMatches = uniqueMatchesBase;
+  if (titleKey.length >= 10 && uniqueMatchesBase.length > 0) {
+    const baseIds = uniqueMatchesBase.map((sub) => sub.user_id);
+    const dupUserRows = db
+      .prepare(
+        `SELECT DISTINCT dl.user_id AS user_id
+         FROM deliveries dl
+         JOIN deals o ON o.id = dl.deal_id
+         WHERE dl.user_id IN (${baseIds.map(() => '?').join(', ')})
+           AND o.title_key = ?
+           AND o.id <> ?
+           AND dl.status IN ('pending', 'sent', 'digested')
+           AND dl.created_at >= ?`,
+      )
+      .all(
+        ...baseIds,
+        titleKey,
+        deal.id,
+        new Date(Date.now() - 7 * 86_400_000).toISOString(),
+      ) as { user_id: number }[];
+    if (dupUserRows.length > 0) {
+      const skip = new Set(dupUserRows.map((row) => row.user_id));
+      uniqueMatches = uniqueMatchesBase.filter((sub) => !skip.has(sub.user_id));
+    }
+  }
+  if (uniqueMatches.length === 0) return 0;
 
   const userIds = uniqueMatches.map((sub) => sub.user_id);
   const channels = db
@@ -4267,7 +4437,8 @@ export function pickDealsByTitle(
   const seen = new Set<string>();
   const keys: string[] = [];
   for (const title of titles) {
-    const key = title.replace(/[\s\u3000]+/g, '').toLowerCase();
+    // 与入库时的 title_key 使用同一套归一化，避免「库里带标点、查询去空格」对不上。
+    const key = normalizeDealTitle(title);
     if (key.length < 6 || seen.has(key)) continue;
     seen.add(key);
     keys.push(key);
@@ -4276,7 +4447,8 @@ export function pickDealsByTitle(
 
   const stmt = getDb().prepare(
     `SELECT id, title FROM deals
-     WHERE lower(replace(replace(title, ' ', ''), char(12288), '')) = ?
+     WHERE title_key = ?
+       AND dup_of IS NULL
        AND COALESCE(NULLIF(first_seen_at, ''), last_seen_at) >= ?
      ORDER BY id DESC
      LIMIT ?`,
@@ -4384,6 +4556,7 @@ export function getSiteDigestStats(): SiteDigestStats {
       .prepare(
         `SELECT COUNT(*) AS count FROM deals
          WHERE (expires_at IS NULL OR expires_at > ?)
+           AND dup_of IS NULL
            AND source IN (${placeholders})`,
       )
       .get(now, ...sources) as { count: number }
@@ -4393,7 +4566,8 @@ export function getSiteDigestStats(): SiteDigestStats {
     db
       .prepare(
         `SELECT COUNT(*) AS count FROM deals
-         WHERE first_seen_at >= ?
+         WHERE dup_of IS NULL
+           AND first_seen_at >= ?
            AND (expires_at IS NULL OR expires_at > ?)
            AND source IN (${placeholders})`,
       )
@@ -4432,6 +4606,7 @@ export function listTodayDealsForDigest(limit = 40): SiteDigestDeal[] {
        FROM deals
        WHERE first_seen_at >= ?
          AND (expires_at IS NULL OR expires_at > ?)
+         AND dup_of IS NULL
          AND source IN (${sources.map(() => '?').join(', ')})
        ORDER BY first_seen_at DESC, id DESC
        LIMIT ?`,
@@ -4546,6 +4721,7 @@ export function listDealsForPublicDigest(date: string): PublicDigestDeal[] {
        FROM deals d
        JOIN sources s ON s.id = d.source AND s.enabled = 1 AND s.state = 'active'
        WHERE d.first_seen_at >= ? AND d.first_seen_at < ?
+         AND d.dup_of IS NULL
        ORDER BY d.first_seen_at DESC, d.id DESC
        LIMIT 1500`,
     )
