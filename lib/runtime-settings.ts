@@ -1108,6 +1108,17 @@ const FIELDS: RuntimeFieldDef[] = [
     max: 8,
   },
   {
+    key: 'DIGEST_SITE_MAX_PER_TAG',
+    label: '全站汇总单品类上限',
+    group: '用户与订阅',
+    description:
+      '同一条汇总里一个品类最多出现几条，默认 2。整体仍按热度递减排列，配额只防止某一品类刷屏。',
+    type: 'number',
+    defaultValue: '2',
+    min: 1,
+    max: 8,
+  },
+  {
     key: 'NOTIFY_WECOM_ENABLED',
     label: '启用企业微信渠道',
     group: '通知渠道',

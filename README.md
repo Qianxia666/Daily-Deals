@@ -325,6 +325,7 @@ docker compose logs -f app
 
 - 每用户每天最多 `ACCOUNT_DAILY_PUSH_LIMIT` 条推送；超出后不再逐条发送，而是在 `DIGEST_OVERFLOW_TIME` 合并成一条摘要（`DIGEST_OVERFLOW_ENABLED`）。
 - 全站每日汇总由 `DIGEST_SITE_ENABLED` / `DIGEST_SITE_TIME` / `DIGEST_SITE_MAX_ITEMS` 控制，不占个人额度；历史汇总页为 `/digest/{YYYY-MM-DD}`。
+- **汇总排序（全站汇总 / 个人超限合并 / 汇总页同一品类内）统一按热度递减，不再随机**：①当天命中订阅人数（多少个不同用户的订阅命中了这条，越多越前）；②品类热度（当天该标签出现次数之和）；③入库时间（越新越前）；④id。全站汇总另外用 `DIGEST_SITE_MAX_PER_TAG`（默认 2）限制单一品类条数，避免某个品类刷屏，但整体仍是热度递减。
 
 ## SEO 与公开输出
 

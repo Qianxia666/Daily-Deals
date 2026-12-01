@@ -3899,6 +3899,101 @@ export interface SiteDigestDeal {
   title: string;
   link: string;
   tags: string[];
+  firstSeenAt: string;
+}
+
+/** 单条优惠的“热度”，用于日报排序。 */
+export interface DealHeat {
+  dealId: number;
+  /** 当天有多少个不同用户的订阅命中了它。 */
+  hits: number;
+  /** 当天它的标签出现次数之和，代表品类热度。 */
+  tagHeat: number;
+  firstSeenAt: string;
+}
+
+function dayRange(date: string): { start: string; end: string } | null {
+  const start = new Date(`${date}T00:00:00+08:00`);
+  if (Number.isNaN(start.getTime())) return null;
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return { start: start.toISOString(), end: end.toISOString() };
+}
+
+/**
+ * 计算某天的优惠热度：
+ * 1) 命中订阅人数（越多人关注越热）；
+ * 2) 品类热度（当天该标签出现次数之和）；
+ * 3) 入库时间（越新越前）。
+ * 只用当天数据，避免历史老条目被老数据顶上去。
+ */
+export function getDealHeatForDay(date: string): Map<number, DealHeat> {
+  const range = dayRange(date);
+  if (!range) return new Map();
+
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT id, tags, first_seen_at FROM deals
+       WHERE first_seen_at >= ? AND first_seen_at < ?`,
+    )
+    .all(range.start, range.end) as {
+    id: number;
+    tags: string | null;
+    first_seen_at: string;
+  }[];
+
+  const tagHeat = new Map<string, number>();
+  const dealTags = new Map<number, string[]>();
+  for (const row of rows) {
+    const tags = parseStoredTags(row.tags).map((tag) => tag.trim()).filter(Boolean);
+    dealTags.set(row.id, tags);
+    for (const tag of new Set(tags)) {
+      tagHeat.set(tag, (tagHeat.get(tag) ?? 0) + 1);
+    }
+  }
+
+  const hitRows = db
+    .prepare(
+      `SELECT deal_id, COUNT(DISTINCT user_id) AS hits
+       FROM deliveries
+       WHERE created_at >= ? AND created_at < ?
+         AND status IN ('pending', 'sent', 'digested')
+       GROUP BY deal_id`,
+    )
+    .all(range.start, range.end) as { deal_id: number; hits: number }[];
+  const hits = new Map(hitRows.map((row) => [row.deal_id, row.hits]));
+
+  const heat = new Map<number, DealHeat>();
+  for (const row of rows) {
+    const tags = dealTags.get(row.id) ?? [];
+    heat.set(row.id, {
+      dealId: row.id,
+      hits: hits.get(row.id) ?? 0,
+      tagHeat: tags.reduce((sum, tag) => sum + (tagHeat.get(tag) ?? 0), 0),
+      firstSeenAt: row.first_seen_at,
+    });
+  }
+  return heat;
+}
+
+/** 按热度排序：命中订阅人数 → 品类热度 → 入库时间 → id，全部递减，结果确定不随机。 */
+export function sortDealsByHeat<T>(
+  items: T[],
+  getId: (item: T) => number,
+  heat: Map<number, DealHeat>,
+): T[] {
+  return [...items].sort((left, right) => {
+    const a = heat.get(getId(left));
+    const b = heat.get(getId(right));
+    const hitsDiff = (b?.hits ?? 0) - (a?.hits ?? 0);
+    if (hitsDiff !== 0) return hitsDiff;
+    const tagDiff = (b?.tagHeat ?? 0) - (a?.tagHeat ?? 0);
+    if (tagDiff !== 0) return tagDiff;
+    const timeA = a?.firstSeenAt ?? '';
+    const timeB = b?.firstSeenAt ?? '';
+    if (timeA !== timeB) return timeB.localeCompare(timeA);
+    return getId(right) - getId(left);
+  });
 }
 
 function visibleSourceIds(): string[] {
@@ -4332,7 +4427,8 @@ export function listTodayDealsForDigest(limit = 40): SiteDigestDeal[] {
 
   const rows = getDb()
     .prepare(
-      `SELECT id, COALESCE(NULLIF(TRIM(ai_title), ''), title) AS title, link, tags
+      `SELECT id, COALESCE(NULLIF(TRIM(ai_title), ''), title) AS title, link, tags,
+              first_seen_at
        FROM deals
        WHERE first_seen_at >= ?
          AND (expires_at IS NULL OR expires_at > ?)
@@ -4345,13 +4441,14 @@ export function listTodayDealsForDigest(limit = 40): SiteDigestDeal[] {
       new Date().toISOString(),
       ...sources,
       Math.min(Math.max(limit, 1), 200),
-    ) as { id: number; title: string; link: string; tags: string | null }[];
+    ) as { id: number; title: string; link: string; tags: string | null; first_seen_at: string }[];
 
   return rows.map((row) => ({
     id: row.id,
     title: row.title.trim(),
     link: row.link,
     tags: parseStoredTags(row.tags),
+    firstSeenAt: row.first_seen_at,
   }));
 }
 

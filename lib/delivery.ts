@@ -1,6 +1,7 @@
 import {
   countUserPushesToday,
   getDigestLastRun,
+  getDealHeatForDay,
   getSiteDigestStats,
   insertDailyDigest,
   listDigestRecipients,
@@ -18,6 +19,7 @@ import {
   pruneDailyDigests,
   pruneRuntimeRecords,
   setDigestLastRun,
+  sortDealsByHeat,
   type PendingDelivery,
   type SiteDigestDeal,
 } from './db';
@@ -284,6 +286,7 @@ export async function runOverflowDigest(date: string): Promise<void> {
 
   const limits = getAccountLimits();
   const sentByUser = new Map<number, number>();
+  const heatForDay = getDealHeatForDay(date);
 
   for (const group of groupOverflow(pending)) {
     const sent =
@@ -296,7 +299,12 @@ export async function runOverflowDigest(date: string): Promise<void> {
     // 避免 20:30 之后才达标的条目拖到次日被静默丢弃。
     if (unique.length <= limits.dailyPush - sent) continue;
 
-    const items = unique.slice(0, 100);
+    // 个人汇总同样按热度排：命中订阅人数多的在前，其次品类热度、入库时间。
+    const items = sortDealsByHeat(
+      unique,
+      (item) => item.dealId,
+      heatForDay,
+    ).slice(0, 100);
 
     const keywords = [...group.keywords];
     const label =
@@ -321,33 +329,35 @@ export async function runOverflowDigest(date: string): Promise<void> {
   }
 }
 
-/** 按品类轮转挑选，避免全站汇总被单一品类占满。 */
+/** 按热度顺序挑选，只用品类配额避免全站汇总被单一品类占满。 */
 function pickSiteDeals(
   deals: SiteDigestDeal[],
   limit: number,
+  maxPerTag = 2,
 ): SiteDigestDeal[] {
-  const buckets = new Map<string, SiteDigestDeal[]>();
+  // deals 已按热度降序，这里只做品类配额：同一品类最多 maxPerTag 条，
+  // 超出的先放一边，凑不满时再按热度补回来。顺序始终是热度递减。
+  const used = new Map<string, number>();
+  const picked: SiteDigestDeal[] = [];
+  const overflow: SiteDigestDeal[] = [];
+
   for (const deal of deals) {
+    if (picked.length >= limit) break;
     const tag = deal.tags[0] ?? '其他';
-    const bucket = buckets.get(tag) ?? [];
-    bucket.push(deal);
-    buckets.set(tag, bucket);
+    const count = used.get(tag) ?? 0;
+    if (count >= maxPerTag) {
+      overflow.push(deal);
+      continue;
+    }
+    picked.push(deal);
+    used.set(tag, count + 1);
   }
 
-  const picked: SiteDigestDeal[] = [];
-  while (picked.length < limit) {
-    let added = false;
-    for (const bucket of buckets.values()) {
-      if (bucket.length === 0) continue;
-      const next = bucket.shift();
-      if (!next) continue;
-      picked.push(next);
-      added = true;
-      if (picked.length >= limit) break;
-    }
-    if (!added) break;
+  for (const deal of overflow) {
+    if (picked.length >= limit) break;
+    picked.push(deal);
   }
-  return picked;
+  return picked.slice(0, limit);
 }
 
 function formatMonthDay(date: string): string {
@@ -364,7 +374,15 @@ export async function runSiteDigest(date: string): Promise<void> {
   if (stats.newCount === 0) return;
 
   const limit = getRuntimeEnvNumber('DIGEST_SITE_MAX_ITEMS', 8, 1, 8);
-  const deals = pickSiteDeals(listTodayDealsForDigest(60), limit);
+  const maxPerTag = getRuntimeEnvNumber('DIGEST_SITE_MAX_PER_TAG', 2, 1, 8);
+  // 先按当天热度排序（命中订阅人数 → 品类热度 → 入库时间），再做品类配额。
+  const heat = getDealHeatForDay(date);
+  const ranked = sortDealsByHeat(
+    listTodayDealsForDigest(60),
+    (deal) => deal.id,
+    heat,
+  );
+  const deals = pickSiteDeals(ranked, limit, maxPerTag);
   if (deals.length === 0) return;
 
   const items = deals.map((deal) =>

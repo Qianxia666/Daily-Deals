@@ -1,8 +1,10 @@
 import {
+  getDealHeatForDay,
   getPublicDigest,
   getVisibleSourceIds,
   listDealsForPublicDigest,
   savePublicDigest,
+  sortDealsByHeat,
   todayKey,
 } from './db';
 import { getRuntimeEnv } from './runtime-settings';
@@ -86,6 +88,10 @@ export function buildPublicDigest(date: string): PublicDigest {
   const rank = new Map(ranked.map((item, index) => [item.tag, index]));
   const buckets: PublicDigestItem[][] = ranked.map(() => []);
   const others: PublicDigestItem[] = [];
+  // 页面上同一品类内的条目也按热度排（命中订阅人数 → 品类热度 → 入库时间）。
+  const heat = getDealHeatForDay(date);
+  const byHeat = (items: PublicDigestItem[]): PublicDigestItem[] =>
+    sortDealsByHeat(items, (item) => item.dealId, heat);
 
   for (const deal of deals) {
     const item: PublicDigestItem = {
@@ -104,10 +110,8 @@ export function buildPublicDigest(date: string): PublicDigest {
     }
 
     if (chosen >= 0) {
-      if (buckets[chosen].length < MAX_ITEMS_PER_TAG) {
-        buckets[chosen].push(item);
-      }
-    } else if (others.length < MAX_ITEMS_PER_TAG) {
+      buckets[chosen].push(item);
+    } else {
       others.push(item);
     }
   }
@@ -116,7 +120,7 @@ export function buildPublicDigest(date: string): PublicDigest {
     .map((entry, index) => ({
       tag: entry.tag,
       count: entry.count,
-      items: buckets[index],
+      items: byHeat(buckets[index]).slice(0, MAX_ITEMS_PER_TAG),
     }))
     .filter((group) => group.items.length > 0);
 
@@ -124,7 +128,7 @@ export function buildPublicDigest(date: string): PublicDigest {
     groups.push({
       tag: '其他优惠',
       count: others.length,
-      items: others,
+      items: byHeat(others).slice(0, MAX_ITEMS_PER_TAG),
     });
   }
 
