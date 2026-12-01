@@ -283,6 +283,15 @@ export function AdminDashboard() {
     [sources],
   );
 
+  const proxyStats = useMemo(
+    () => ({
+      on: sources.filter((source) => source.proxy === 'on').length,
+      off: sources.filter((source) => source.proxy === 'off').length,
+      inherit: sources.filter((source) => source.proxy === 'inherit').length,
+    }),
+    [sources],
+  );
+
   const sourceKindOptions = useMemo(() => {
     const kinds = new Set<SourceKind>();
     for (const source of sources) kinds.add(source.kind);
@@ -1406,7 +1415,7 @@ export function AdminDashboard() {
         <CollapsibleSection
           id="sources"
           title="来源管理"
-          description="调整首页顺序、停用来源、修改地址，或为单个来源设置独立刷新间隔（留空使用全局间隔）。停用后停止抓取并保留数据；移除会清空条目但可在「已移除」里恢复。"
+          description="调整首页顺序、停用来源、修改地址，或为单个来源设置独立刷新间隔（留空使用全局间隔）。停用后停止抓取并保留数据；移除会清空条目但可在「已移除」里恢复。每个来源的「出站代理」可以单独设为跟随全局 / 强制走 Resin / 强制直连——只让被墙的站点走代理，其余直连最省节点流量。"
           actions={
             <Button
               variant="outline"
@@ -1459,6 +1468,22 @@ export function AdminDashboard() {
               </button>
             ))}
           </div>
+
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+            出站代理：强制走 Resin{' '}
+            <span className="font-semibold tabular-nums text-slate-700">
+              {proxyStats.on}
+            </span>{' '}
+            个 · 强制直连{' '}
+            <span className="font-semibold tabular-nums text-slate-700">
+              {proxyStats.off}
+            </span>{' '}
+            个 · 跟随全局（auto 先直连失败再回退）{' '}
+            <span className="font-semibold tabular-nums text-slate-700">
+              {proxyStats.inherit}
+            </span>{' '}
+            个
+          </p>
 
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <div className="relative min-w-[160px] flex-1">

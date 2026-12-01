@@ -536,6 +536,26 @@ export function DealsApp({
     setPreferencesOnly(false);
   }, [clearSearch]);
 
+  // 后台词表变了以后，本地保存的偏好里可能留下已删除的词，
+  // 这些词会让「猜你喜欢」一直筛不到内容，这里按当前词表自动清掉。
+  useEffect(() => {
+    if (tagOptions.length === 0 || preferenceTags.length === 0) return;
+
+    const allowed = new Set(tagOptions.map((option) => option.tag));
+    const kept = preferenceTags.filter((tag) => allowed.has(tag));
+    if (kept.length === preferenceTags.length) return;
+
+    setPreferenceTags(kept);
+    try {
+      localStorage.setItem(
+        PREFERENCES_KEY,
+        JSON.stringify({ tags: kept, chosenAt: new Date().toISOString() }),
+      );
+    } catch {
+      // 浏览器禁用存储时只影响当前页面。
+    }
+  }, [tagOptions, preferenceTags]);
+
   /** 保存兴趣偏好；保存后自动切到「猜你喜欢」。 */
   const savePreferences = useCallback((tags: string[]) => {
     const unique = [...new Set(tags)].slice(0, MAX_PREFERENCES);
@@ -556,8 +576,7 @@ export function DealsApp({
     if (unique.length > 0) setFavoritesOnly(false);
   }, []);
 
-  /** 首次弹窗点「跳过」也写入空偏好，避免每次访问重复打扰。 */
-  const cancelPreferences = useCallback(() => {
+  /** 首次弹窗点「跳过」也写入空偏好，避免每次访问重复打扰。 */  const cancelPreferences = useCallback(() => {
     if (!hasStoredPreferencesRef.current) {
       try {
         localStorage.setItem(
@@ -1117,7 +1136,10 @@ export function DealsApp({
       <PreferenceDialog
         open={preferenceDialogOpen}
         options={tagOptions}
-        initialTags={preferenceTags}
+        // 后台词表删掉的词不该继续占着偏好位：只保留仍在词表里的。
+        initialTags={preferenceTags.filter((tag) =>
+          tagOptions.some((option) => option.tag === tag),
+        )}
         onSave={savePreferences}
         onCancel={cancelPreferences}
       />

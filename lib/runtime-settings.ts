@@ -259,6 +259,30 @@ const FIELDS: RuntimeFieldDef[] = [
     max: 20,
   },
   {
+    key: 'AI_TAGS_RETAG_ON_VOCAB_CHANGE',
+    label: '改词表后自动重打标签',
+    group: 'AI 改写与搜索',
+    description:
+      '保存「AI 标签词表」后，自动挑最近的一批优惠重新打标签，让新加的品类词尽快有内容。关闭后词表照样立即生效（主页可见），只是条数要等手动补标。',
+    type: 'select',
+    defaultValue: 'true',
+    options: [
+      { value: 'true', label: '开启' },
+      { value: 'false', label: '关闭' },
+    ],
+  },
+  {
+    key: 'AI_TAGS_RETAG_LIMIT',
+    label: '每次重打条数上限',
+    group: 'AI 改写与搜索',
+    description:
+      '词表变更后自动重打多少条，默认 300，范围 50–2000。按每批 20 条计费，300 条约 15 次请求；想全量重标请到「品类标签」里手动点补全。',
+    type: 'number',
+    defaultValue: '300',
+    min: 50,
+    max: 2000,
+  },
+  {
     key: 'AI_TAGS_CANDIDATE_LIMIT',
     label: '标签候选池上限',
     group: 'AI 改写与搜索',

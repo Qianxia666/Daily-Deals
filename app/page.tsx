@@ -21,9 +21,17 @@ export default async function HomePage() {
   const countMap = new Map(
     popularTags.map((item) => [item.tag, item.count]),
   );
+  // 「猜你喜欢」按库内实际条数排序；条数相同（尤其是 0 条的新词）按词表顺序，
+  // 这样后台新增的品类词不会因为字典序被挤到最后，看起来像没生效。
+  const vocabularyIndex = new Map(vocabulary.map((tag, index) => [tag, index]));
   const tagOptions = vocabulary
     .map((tag) => ({ tag, count: countMap.get(tag) ?? 0 }))
-    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+    .sort(
+      (a, b) =>
+        b.count - a.count ||
+        (vocabularyIndex.get(a.tag) ?? 0) -
+          (vocabularyIndex.get(b.tag) ?? 0),
+    );
 
   // 页脚分类入口：服务端渲染，方便搜索引擎顺着链接抓到标签页与详情页。
   const hotTags = popularTags

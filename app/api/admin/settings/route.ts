@@ -1,16 +1,21 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { isAdmin } from '@/lib/admin';
 import {
+  getRuntimeEnvRaw,
   getSource,
   listSources,
+  markRecentDealsForRetag,
   saveAnnouncement,
   saveSourceSettings,
   type SourceSettingsInput,
 } from '@/lib/db';
 import {
   getAdminPayload,
+  getRuntimeBool,
+  getRuntimeEnvNumber,
   saveRuntimeSettings,
 } from '@/lib/runtime-settings';
+import { startTagBackfill } from '@/lib/llm';
 import type { SourceKind, SourceState } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -175,9 +180,27 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.runtimeEnv && typeof body.runtimeEnv === 'object') {
+    const previousVocabulary = (getRuntimeEnvRaw('AI_TAG_VOCABULARY') ?? '').trim();
     const error = saveRuntimeSettings(body.runtimeEnv);
     if (error) {
       return NextResponse.json({ error }, { status: 400 });
+    }
+
+    // 词表变了就把最近一批条目标记为待重标：新加的品类词才会逐渐有内容，
+    // 否则主页「猜你喜欢」里新词永远是 0 条，看起来像没更新。
+    const nextVocabulary = (getRuntimeEnvRaw('AI_TAG_VOCABULARY') ?? '').trim();
+    if (
+      nextVocabulary !== previousVocabulary &&
+      getRuntimeBool('AI_TAGS_RETAG_ON_VOCAB_CHANGE', true)
+    ) {
+      const limit = getRuntimeEnvNumber('AI_TAGS_RETAG_LIMIT', 300, 50, 2000);
+      const queued = markRecentDealsForRetag(limit);
+      if (queued > 0) {
+        startTagBackfill();
+        console.log(
+          `[tags] 词表更新，重新打标 ${queued} 条（上限 ${limit}）`,
+        );
+      }
     }
   }
 

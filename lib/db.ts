@@ -2064,6 +2064,29 @@ export function listDealsMissingTags(
     .all(now, limit) as AiTagPendingDeal[];
 }
 
+/**
+ * 词表变更后，把最近的一批条目标记为「待重新打标」。
+ * 只清 ai_tags_at，不动已有标签：补标任务跑完前首页仍能按旧标签命中，
+ * 跑完后新词表里新增的品类才会开始有内容。
+ */
+export function markRecentDealsForRetag(limit = 300): number {
+  const now = new Date().toISOString();
+  const cap = Math.min(Math.max(Math.round(limit), 1), 5_000);
+  return getDb()
+    .prepare(
+      `UPDATE deals SET ai_tags_at = NULL
+       WHERE id IN (
+         SELECT id FROM deals
+         WHERE ai_summary IS NOT NULL AND ai_summary <> ''
+           AND ai_tags_at IS NOT NULL
+           AND (expires_at IS NULL OR expires_at > ?)
+         ORDER BY COALESCE(published_at, first_seen_at) DESC, id DESC
+         LIMIT ?
+       )`,
+    )
+    .run(now, cap).changes;
+}
+
 /** 统计标签覆盖率，后台展示用。 */
 export function getTagCoverage(): {
   total: number;
