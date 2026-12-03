@@ -6,6 +6,7 @@ import {
   createUserSession,
   deleteUserSession,
   getUserBySession,
+  markUserLogin,
   pruneExpiredSessions,
 } from './db';
 import type { AccountUser } from './types';
@@ -70,11 +71,37 @@ export function startSession(userId: number): SessionStart {
   return { token, expiresAt };
 }
 
+/**
+ * 记录「最近登录」时间。
+ * 登录/注册时必定写一次；带着会话访问页面时按用户节流（10 分钟）刷新一次，
+ * 这样长期挂着 Cookie 的老用户也不会一直显示「从未登录」。
+ */
+const loginTouchAt = new Map<number, number>();
+const LOGIN_TOUCH_INTERVAL_MS = 10 * 60 * 1000;
+
+export function touchUserLogin(userId: number, force = false): void {
+  const now = Date.now();
+  const previous = loginTouchAt.get(userId) ?? 0;
+  if (!force && now - previous < LOGIN_TOUCH_INTERVAL_MS) return;
+  loginTouchAt.set(userId, now);
+  try {
+    markUserLogin(userId);
+  } catch (error) {
+    console.warn(
+      `[auth] 记录登录时间失败：${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  }
+}
+
 export async function getCurrentUser(): Promise<AccountUser | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value ?? '';
   if (!token) return null;
-  return getUserBySession(hashToken(token));
+  const user = await getUserBySession(hashToken(token));
+  if (user) touchUserLogin(user.id);
+  return user;
 }
 
 export async function clearCurrentSession(): Promise<void> {

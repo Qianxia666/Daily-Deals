@@ -4,9 +4,10 @@ import {
   isValidEmail,
   normalizeEmail,
   startSession,
+  touchUserLogin,
   verifyPasswordHash,
 } from '@/lib/auth';
-import { getUserAuthByEmail, markUserLogin } from '@/lib/db';
+import { getUserAuthByEmail } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import {
   getRegistrationOpen,
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  markUserLogin(record.user.id);
+  touchUserLogin(record.user.id, true);
   const response = NextResponse.json({
     user: record.user,
     registrationOpen: getRegistrationOpen(),

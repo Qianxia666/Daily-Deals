@@ -2514,6 +2514,28 @@ export function AdminDashboard() {
                 <h3 className="text-xs font-semibold text-slate-700">
                   {group}
                 </h3>
+                {group === 'AI 改写与搜索' && (
+                  <div className="mt-2 space-y-1 rounded-xl border border-line bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                    <div className="font-medium text-slate-700">实际调用模型</div>
+                    <div>
+                      AI 改写：{runtimeValues.LLM_MODEL?.trim() || '未配置（AI 改写关闭）'}
+                      {runtimeValues.LLM_MODEL?.trim() ? '' : ''}
+                    </div>
+                    <div>
+                      AI 搜索精排：
+                      {runtimeValues.AI_SEARCH_MODEL?.trim() ||
+                        `同改写（${runtimeValues.LLM_MODEL?.trim() || '未配置'}）`}
+                    </div>
+                    <div>
+                      AI 判重：
+                      {runtimeValues.DEDUPE_AI_MODEL?.trim() ||
+                        `同改写（${runtimeValues.LLM_MODEL?.trim() || '未配置'}）`}
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      以上为当前生效值；优惠列表里的「AI 模型」是入库当时的记录，历史条目不会变。
+                    </div>
+                  </div>
+                )}
                 {group === '网络代理（Resin）' && (
                   <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-slate-50 px-3 py-2">
                     <Button

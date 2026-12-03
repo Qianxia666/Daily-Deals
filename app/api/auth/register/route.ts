@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   applySessionCookie,
+  touchUserLogin,
   hashPassword,
   isValidEmail,
   isValidPassword,
@@ -137,6 +138,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  touchUserLogin(result.user.id, true);
   const response = NextResponse.json({ user: result.user });
   applySessionCookie(response, startSession(result.user.id), request);
   return response;
