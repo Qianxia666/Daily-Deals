@@ -6,6 +6,7 @@ import {
   type PendingDelivery,
 } from './db';
 import { readResponseText, request } from './http';
+import { recordAiCall } from './ai-usage';
 import {
   getDedupeSettings,
   getRuntimeEnv,
@@ -162,6 +163,7 @@ async function askDuplicates(
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
+      const startedAt = Date.now();
       const response = await request(
         config.endpoint,
         {
@@ -175,6 +177,13 @@ async function askDuplicates(
         },
         config.timeoutMs,
       );
+      recordAiCall({
+        purpose: '判重',
+        model: config.model,
+        ok: response.ok,
+        ms: Date.now() - startedAt,
+        note: response.ok ? undefined : `HTTP ${response.status}`,
+      });
       const body = await readResponseText(response);
 
       if (!response.ok) {

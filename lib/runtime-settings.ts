@@ -1,3 +1,4 @@
+import { listAiCalls } from './ai-usage';
 import {
   getAdminData,
   getPromotedTags,
@@ -533,7 +534,7 @@ const FIELDS: RuntimeFieldDef[] = [
     key: 'LLM_MODEL',
     label: 'AI 模型',
     group: 'AI 改写与搜索',
-    description: '例如 Qwen/Qwen3-30B-A3B-Instruct-2507；留空则关闭 AI 改写。',
+    description: '例如 GLM-4-Flash-250414；留空则关闭 AI 改写。',
     type: 'text',
     defaultValue: '',
   },
@@ -1963,5 +1964,6 @@ export function getAdminPayload(): AdminData {
     ...getAdminData(),
     globalIntervalMinutes: getGlobalIntervalMinutes(),
     runtimeSettings: getRuntimeAdminFields(),
+    aiUsage: listAiCalls(12),
   };
 }

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { getRuntimeEnv } from './runtime-settings';
 import { readResponseText, request, fetchText } from './http';
+import { recordAiCall } from './ai-usage';
 import { parseRssFeed } from './rss';
 import type { RawDeal } from './fetchers/types';
 
@@ -136,6 +137,7 @@ async function askJson(
   maxTokens = 1200,
 ): Promise<Record<string, unknown> | null> {
   try {
+    const startedAt = Date.now();
     const response = await request(
       config.endpoint,
       {
@@ -158,6 +160,13 @@ async function askJson(
       },
       45_000,
     );
+    recordAiCall({
+      purpose: '来源解析',
+      model: config.model,
+      ok: response.ok,
+      ms: Date.now() - startedAt,
+      note: response.ok ? undefined : `HTTP ${response.status}`,
+    });
     const body = await readResponseText(response);
     if (!response.ok) return null;
     const data = JSON.parse(body) as {

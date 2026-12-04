@@ -296,6 +296,15 @@ export interface AdminUserDetail {
   deliveries: DeliveryRecord[];
 }
 
+export interface AiCallView {
+  at: string;
+  purpose: string;
+  model: string;
+  ok: boolean;
+  ms: number;
+  note?: string;
+}
+
 export interface AdminData {
   fetchedAt: string | null;
   announcement: Announcement;
@@ -306,10 +315,11 @@ export interface AdminData {
   globalIntervalMinutes: number;
   runtimeSettings: RuntimeSettingView[];
   users: AdminUser[];
+  aiUsage: AiCallView[];
 }
 
 export type AdminBaseData = Omit<
   AdminData,
-  'globalIntervalMinutes' | 'runtimeSettings'
+  'globalIntervalMinutes' | 'runtimeSettings' | 'aiUsage'
 >;
 

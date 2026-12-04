@@ -2534,6 +2534,21 @@ export function AdminDashboard() {
                     <div className="text-[10px] text-slate-400">
                       以上为当前生效值；优惠列表里的「AI 模型」是入库当时的记录，历史条目不会变。
                     </div>
+                    {(data?.aiUsage?.length ?? 0) > 0 && (
+                      <div className="mt-2 border-t border-line pt-1">
+                        <div className="mb-1 font-medium text-slate-700">
+                          最近 AI 调用
+                        </div>
+                        <div className="space-y-0.5 font-mono text-[10px] leading-4">
+                          {data!.aiUsage.slice(0, 8).map((call, index) => (
+                            <div key={`${call.at}-${index}`}>
+                              {call.at.slice(11, 19)} {call.purpose} → {call.model}
+                              {call.ok ? '' : ` 失败${call.note ? `(${call.note})` : ''}`}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
                 {group === '网络代理（Resin）' && (

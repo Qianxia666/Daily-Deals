@@ -8,6 +8,7 @@ import {
   type AiTagPendingDeal,
 } from './db';
 import { readResponseText, request } from './http';
+import { recordAiCall } from './ai-usage';
 import { matchSubscriptionsForDeal } from './delivery';
 import {
   getAiKeywordExpandTimeoutMs,
@@ -381,6 +382,37 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * 包一层 request：记录这次调用用的到底是哪个模型，便于后台核对「有没有偷偷走别的模型」。
+ */
+async function trackedRequest(
+  purpose: string,
+  model: string,
+  ...args: Parameters<typeof request>
+) {
+  const started = Date.now();
+  try {
+    const response = await request(...args);
+    recordAiCall({
+      purpose,
+      model,
+      ok: response.ok,
+      ms: Date.now() - started,
+      note: response.ok ? undefined : `HTTP ${response.status}`,
+    });
+    return response;
+  } catch (error) {
+    recordAiCall({
+      purpose,
+      model,
+      ok: false,
+      ms: Date.now() - started,
+      note: error instanceof Error ? error.message.slice(0, 60) : 'error',
+    });
+    throw error;
+  }
+}
+
 async function callModelBatch(
   config: AiConfig,
   deals: AiPendingDeal[],
@@ -414,7 +446,7 @@ async function callModelBatch(
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await request(
+      const response = await trackedRequest('改写', config.model, 
         config.endpoint,
         {
           method: 'POST',
@@ -692,7 +724,7 @@ async function callTagModelBatch(
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await request(
+      const response = await trackedRequest('打标', config.model, 
         config.endpoint,
         {
           method: 'POST',
@@ -960,7 +992,7 @@ async function callSearchModel(
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await request(
+      const response = await trackedRequest('搜索精排', config.searchModel, 
         config.endpoint,
         {
           method: 'POST',
@@ -1048,7 +1080,7 @@ export async function expandKeywordsWithAi(
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await request(
+      const response = await trackedRequest('关键词扩写', config.model, 
         config.endpoint,
         {
           method: 'POST',
@@ -1239,7 +1271,7 @@ ${tags.join('、')}
   };
 
   try {
-    const response = await request(
+    const response = await trackedRequest('搜索', config.searchModel, 
       config.endpoint,
       {
         method: 'POST',
@@ -1372,7 +1404,7 @@ export async function suggestTagsForQuery(
   };
 
   try {
-    const response = await request(
+    const response = await trackedRequest('标签建议', config.searchModel, 
       config.endpoint,
       {
         method: 'POST',
