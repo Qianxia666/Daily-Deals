@@ -76,7 +76,7 @@ function Field({
   onChange: (key: string, value: string) => void;
 }) {
   return (
-    <label className="block min-w-0 text-[11px] text-slate-500">
+    <label className="block min-w-0 text-[12px] text-slate-500">
       <span className="flex flex-wrap items-center gap-1.5">
         {field.label}
         {field.secret && field.configured && (
@@ -120,7 +120,7 @@ function Field({
         />
       )}
 
-      <span className="mt-1 block text-[10px] leading-relaxed text-slate-400">
+      <span className="mt-1 block text-[12px] leading-relaxed text-slate-400">
         {field.description}
       </span>
     </label>
@@ -141,7 +141,7 @@ export function NotificationSettings({
 
   return (
     <div>
-      <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+      <p className="mt-1 text-[12px] leading-relaxed text-slate-500">
         这里配置管理员系统告警（来源抓取失败等）与渠道测试。普通用户的订阅推送使用各自在账号中心绑定的机器人，不会使用这里的管理员渠道。
       </p>
 
@@ -191,7 +191,7 @@ export function NotificationSettings({
                     onChange={(event) =>
                       onChange(enabledKey, event.target.value)
                     }
-                    className="h-8 rounded-lg border border-line bg-white px-2 text-[11px] text-ink"
+                    className="h-8 rounded-lg border border-line bg-white px-2 text-[12px] text-ink"
                     aria-label={`${channel.label}启用状态`}
                   >
                     <option value="true">启用</option>
@@ -216,7 +216,7 @@ export function NotificationSettings({
                 </div>
               </div>
 
-              <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+              <p className="mt-1 text-[12px] leading-relaxed text-slate-400">
                 {channel.hint}
               </p>
 
@@ -236,7 +236,7 @@ export function NotificationSettings({
               {channelResult && (
                 <p
                   className={cn(
-                    'mt-2 rounded-lg px-2 py-1.5 text-[10px] leading-relaxed',
+                    'mt-2 rounded-lg px-2 py-1.5 text-[12px] leading-relaxed',
                     channelResult.ok
                       ? 'bg-emerald-50 text-emerald-700'
                       : 'bg-red-50 text-red-700',

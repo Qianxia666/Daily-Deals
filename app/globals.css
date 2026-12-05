@@ -1,33 +1,230 @@
 @import 'tailwindcss';
 
-@theme {
+/*
+ * 设计令牌：按 Apple HIG 的语义色命名，颜色按角色而不是色值使用。
+ * 浅色 / 深色只在 :root 切换变量，组件不感知当前外观。
+ * 文字对比度（已按实际色值计算）：
+ *   label    #1D1D1F / #F5F5F7 → 16.1:1 / 17.2:1（surface 上）
+ *   label-2  #6E6E73 / #A1A1A6 →  5.1:1 /  6.6:1
+ *   accent   #B45309 / #F2B73F →  5.0:1 /  9.4:1
+ */
+:root {
+  color-scheme: light;
+
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface-2: #f2f2f7;
+  --surface-3: #e5e5ea;
+  --fill: rgb(118 118 128 / 0.12);
+  --fill-strong: rgb(118 118 128 / 0.2);
+  --label: #1d1d1f;
+  --label-1: #2c2c2e;
+  --label-2: #6e6e73;
+  --label-2-strong: #3a3a3c;
+  --label-3: #8e8e93;
+  --separator: rgb(60 60 67 / 0.29);
+  --separator-2: #d1d1d6;
+  --separator-3: #c7c7cc;
+  --scrim: #0b0b0f;
+
+  --accent: #b45309;
+  --accent-tint: #fbf3e4;
+  --accent-tint-strong: #f6e6c8;
+  --accent-line: #ecd3a0;
+  --accent-line-strong: #dcb35e;
+  --accent-2: #a14a0a;
+  --accent-3: #8a3f08;
+  --accent-4: #6d3305;
+
+  --red: #d0342c;
+  --red-2: #b8281f;
+  --red-tint: #fdeceb;
+  --red-tint-2: rgb(208 52 44 / 0.08);
+  --red-line: #f3b4b0;
+  --green: #1f8a4c;
+  --green-2: #186a3a;
+  --green-tint: #e6f4ec;
+  --green-line: #b6ddc4;
+  --green-tint-2: rgb(31 138 76 / 0.1);
+  --blue: #0b62a6;
+  --blue-2: #0a5a99;
+  --blue-tint: #e8f1fa;
+  --blue-line: #b4d4ef;
+  --blue-tint-2: rgb(11 98 166 / 0.1);
+  --violet: #7c3aed;
+  --violet-2: #5b21b6;
+  --violet-3: #4c1d95;
+  --violet-4: #3b1273;
+  --violet-tint: #f1eafe;
+  --violet-tint-2: rgb(124 58 237 / 0.14);
+  --violet-line: #d7c2fb;
+  --indigo-tint: #ebeafc;
+  --indigo-line: #cfd0fb;
+  --indigo-2: #3730a3;
+  --blue-t: #1e40af;
+  --blue-t-tint: #e8eefb;
+  --blue-t-line: #c2d4f7;
+
+  --glass-fill: rgb(255 255 255 / 0.88);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -16px rgb(0 0 0 / 0.12);
+  --shadow-sheet: 0 24px 64px -16px rgb(0 0 0 / 0.3);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-2: #2c2c2e;
+    --surface-3: #3a3a3c;
+    --fill: rgb(118 118 128 / 0.24);
+    --fill-strong: rgb(118 118 128 / 0.34);
+    --label: #f5f5f7;
+    --label-1: #e5e5ea;
+    --label-2: #a1a1a6;
+    --label-2-strong: #d1d1d6;
+    --label-3: #6c6c70;
+    --separator: rgb(84 84 88 / 0.65);
+    --separator-2: #38383a;
+    --separator-3: #48484a;
+
+    --accent: #f2b73f;
+    --accent-tint: rgb(242 183 63 / 0.14);
+    --accent-tint-strong: rgb(242 183 63 / 0.22);
+    --accent-line: rgb(242 183 63 / 0.36);
+    --accent-line-strong: rgb(242 183 63 / 0.5);
+    --accent-2: #f6c65a;
+    --accent-3: #f8d48a;
+    --accent-4: #fbe3b0;
+
+    --red: #ff6961;
+    --red-2: #ff8a80;
+    --red-tint: rgb(255 105 97 / 0.14);
+    --red-tint-2: rgb(255 105 97 / 0.1);
+    --red-line: rgb(255 105 97 / 0.34);
+    --green: #4fd47f;
+    --green-2: #7fe3a3;
+    --green-tint: rgb(79 212 127 / 0.14);
+    --green-line: rgb(79 212 127 / 0.32);
+    --green-tint-2: rgb(79 212 127 / 0.1);
+    --blue: #5cb3ff;
+    --blue-2: #7cc4ff;
+    --blue-tint: rgb(92 179 255 / 0.14);
+    --blue-line: rgb(92 179 255 / 0.32);
+    --blue-tint-2: rgb(92 179 255 / 0.1);
+    --violet: #c084fc;
+    --violet-2: #d8b4fe;
+    --violet-3: #e9d5ff;
+    --violet-4: #f3e8ff;
+    --violet-tint: rgb(192 132 252 / 0.14);
+    --violet-tint-2: rgb(139 92 246 / 0.14);
+    --violet-line: rgb(167 139 250 / 0.32);
+    --indigo-tint: rgb(99 102 241 / 0.16);
+    --indigo-line: rgb(129 140 248 / 0.32);
+    --indigo-2: #c7d2fe;
+    --blue-t: #93c5fd;
+    --blue-t-tint: rgb(59 130 246 / 0.16);
+    --blue-t-line: rgb(96 165 250 / 0.32);
+
+    --glass-fill: rgb(10 10 14 / 0.86);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -16px rgb(0 0 0 / 0.5);
+    --shadow-sheet: 0 24px 64px -16px rgb(0 0 0 / 0.7);
+  }
+}
+
+/*
+ * 把站内已有的 Tailwind 调色板映射到语义令牌：
+ * 组件继续写 bg-white / text-slate-500，实际取到的是随外观切换的系统色。
+ */
+@theme inline {
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC',
-    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
-  --color-ink: #0f172a;
-  --color-paper: #f8fafc;
-  --color-line: #e2e8f0;
-  --color-gold: #a16207;
+    -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, 'SF Pro Text',
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
+    sans-serif;
+
+  --color-paper: var(--bg);
+  --color-scrim: var(--scrim);
+  --color-ink: var(--label);
+  --color-line: var(--separator);
+  --color-gold: var(--accent);
+
+  --color-white: var(--surface);
+  --color-slate-50: var(--surface-2);
+  --color-slate-100: var(--surface-3);
+  --color-slate-200: var(--separator-2);
+  --color-slate-300: var(--separator-3);
+  --color-slate-400: var(--label-3);
+  --color-slate-500: var(--label-2);
+  --color-slate-600: var(--label-2-strong);
+  --color-slate-700: var(--label-1);
+  --color-slate-800: var(--label);
+  --color-slate-900: var(--scrim);
+
+  --color-amber-50: var(--accent-tint);
+  --color-amber-100: var(--accent-tint-strong);
+  --color-amber-200: var(--accent-line);
+  --color-amber-300: var(--accent-line-strong);
+  --color-amber-600: var(--accent);
+  --color-amber-700: var(--accent-2);
+  --color-amber-800: var(--accent-3);
+  --color-amber-900: var(--accent-4);
+
+  --color-red-50: var(--red-tint);
+  --color-red-100: var(--red-line);
+  --color-red-200: var(--red-line);
+  --color-red-600: var(--red);
+  --color-red-700: var(--red-2);
+
+  --color-emerald-50: var(--green-tint);
+  --color-emerald-100: var(--green-line);
+  --color-emerald-200: var(--green-line);
+  --color-emerald-700: var(--green);
+  --color-emerald-800: var(--green-2);
+
+  --color-sky-50: var(--blue-tint);
+  --color-sky-200: var(--blue-line);
+  --color-sky-800: var(--blue-2);
+
+  --color-violet-50: var(--violet-tint);
+  --color-violet-100: var(--violet-line);
+  --color-violet-200: var(--violet-line);
+  --color-violet-500: var(--violet);
+  --color-violet-700: var(--violet-2);
+  --color-violet-800: var(--violet-3);
+
+  --color-indigo-50: var(--indigo-tint);
+  --color-indigo-200: var(--indigo-line);
+  --color-indigo-800: var(--indigo-2);
+
+  --color-blue-50: var(--blue-t-tint);
+  --color-blue-200: var(--blue-t-line);
+  --color-blue-800: var(--blue-t);
+
+  --radius-card: 18px;
+  --radius-sheet: 24px;
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    background-color: var(--color-paper);
+    background-color: var(--bg);
+    scroll-padding-top: 7rem;
   }
 
   body {
     @apply bg-paper font-sans text-ink antialiased;
     -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    background-color: var(--color-ink);
-    color: var(--color-paper);
+    background-color: var(--accent);
+    color: #fff;
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-gold);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
@@ -36,6 +233,13 @@
   input[type='search']::-webkit-search-decoration {
     -webkit-appearance: none;
     appearance: none;
+  }
+
+  mark {
+    background-color: var(--accent-tint-strong);
+    color: inherit;
+    border-radius: 4px;
+    padding: 0 2px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -57,384 +261,82 @@
   }
 }
 
-/* /search 的科技风背景：颜色全部取自站内 token，深浅色自动适配。 */
-@layer components {
-  .tech-aurora {
-    background-image:
-      radial-gradient(
-        55rem 28rem at 50% -8%,
-        rgb(161 162 7 / 0.14),
-        transparent 62%
-      ),
-      radial-gradient(
-        42rem 24rem at 82% 12%,
-        rgb(59 130 246 / 0.12),
-        transparent 65%
-      ),
-      radial-gradient(
-        38rem 20rem at 12% 78%,
-        rgb(15 23 42 / 0.08),
-        transparent 70%
-      );
-  }
-
-  .tech-grid {
-    background-image:
-      linear-gradient(to right, var(--color-line) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--color-line) 1px, transparent 1px);
-    background-size: 56px 56px;
-    -webkit-mask-image: radial-gradient(
-      ellipse 62% 52% at 50% 26%,
-      #000 25%,
-      transparent 78%
-    );
-    mask-image: radial-gradient(
-      ellipse 62% 52% at 50% 26%,
-      #000 25%,
-      transparent 78%
-    );
-  }
-
-  .tech-scan {
-    animation: tech-scan 14s linear infinite;
-  }
-}
-
-@keyframes tech-scan {
-  0% {
-    transform: translateY(0);
-    opacity: 0;
-  }
-  10% {
-    opacity: 0.7;
-  }
-  90% {
-    opacity: 0.12;
-  }
-  100% {
-    transform: translateY(100vh);
-    opacity: 0;
-  }
-}
-
 /*
- * 跟随设备外观自动切换深色主题。
- * 这里覆盖的是站内实际用到的少数 Tailwind 颜色工具类；
- * 未分层样式优先级高于 @layer utilities，因此无需改组件。
+ * 功能层材质：只用于悬浮在内容之上的导航、标签栏和面板，
+ * 内容层（卡片、列表、正文）永远使用不透明的 surface。
  */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --color-paper: #070d18;
-    --color-ink: #e8f0fb;
-    --color-line: #22304a;
-    --color-gold: #e2b45f;
-  }
-
-  [class~='bg-white'] {
-    background-color: #101b2d;
-  }
-
-  /* 只给开关圆钮保留浅色，不能按 rounded-full 批量命中徽章。 */
-  .switch-thumb {
-    background-color: #f8fafc;
-  }
-
-  [class~='bg-white/70'] {
-    background-color: rgb(16 27 45 / 0.78);
-  }
-
-  [class~='bg-white/60'] {
-    background-color: rgb(16 27 45 / 0.7);
-  }
-
-  [class~='bg-white/75'] {
-    background-color: rgb(16 27 45 / 0.8);
-  }
-
-  [class~='bg-white/85'] {
-    background-color: rgb(16 27 45 / 0.88);
-  }
-
-  [class~='bg-paper/85'] {
-    background-color: rgb(7 13 24 / 0.88);
-  }
-
-  [class~='placeholder:text-slate-400']::placeholder {
-    color: #7c8da6;
-  }
-
-  [class~='bg-paper'] {
-    background-color: #070d18;
-  }
-
-  [class~='bg-slate-50'] {
-    background-color: #141f33;
-  }
-
-  /*
-   * 卡片底色：浅色模式下是比白底略深的灰，深色模式下必须反过来比背景略亮，
-   * 否则半透明深色叠在 #101b2d 上会沉成黑洞，看起来像色块没渲染。
-   */
-  [class~='bg-slate-50/80'] {
-    background-color: rgb(232 240 251 / 0.09);
-  }
-
-  [class~='bg-slate-50/50'] {
-    background-color: rgb(232 240 251 / 0.055);
-  }
-
-  [class~='bg-slate-50/60'] {
-    background-color: rgb(232 240 251 / 0.07);
-  }
-
-  [class~='bg-slate-100'] {
-    background-color: #17233a;
-  }
-
-  [class~='bg-slate-200'] {
-    background-color: #1e2c47;
-  }
-
-  [class~='bg-slate-300'] {
-    background-color: #2a3b5a;
-  }
-
-  [class~='bg-ink'] {
-    background-color: #2b4168;
-  }
-
-  [class~='text-slate-400'] {
-    color: #7c8da6;
-  }
-
-  [class~='text-slate-500'] {
-    color: #97a8c0;
-  }
-
-  [class~='text-slate-600'] {
-    color: #b6c4d8;
-  }
-
-  [class~='text-slate-700'] {
-    color: #d2ddec;
-  }
-
-  [class~='border-slate-200'] {
-    border-color: #22304a;
-  }
-
-  [class~='border-slate-300'] {
-    border-color: #2c3d5b;
-  }
-
-  [class~='border-slate-400'] {
-    border-color: #3b4f71;
-  }
-
-  [class~='border-ink'] {
-    border-color: #4a6a9c;
-  }
-
-  [class~='bg-emerald-50'] {
-    background-color: rgb(16 185 129 / 0.14);
-  }
-
-  [class~='border-emerald-100'],
-  [class~='border-emerald-200'] {
-    border-color: rgb(52 211 153 / 0.32);
-  }
-
-  [class~='text-emerald-700'] {
-    color: #6ee7b7;
-  }
-
-  [class~='text-emerald-800'] {
-    color: #a7f3d0;
-  }
-
-  [class~='bg-red-50'] {
-    background-color: rgb(239 68 68 / 0.14);
-  }
-
-  [class~='border-red-100'],
-  [class~='border-red-200'] {
-    border-color: rgb(248 113 113 / 0.32);
-  }
-
-  [class~='text-red-600'] {
-    color: #fca5a5;
-  }
-
-  [class~='text-red-700'] {
-    color: #fecaca;
-  }
-
-  [class~='bg-amber-50'] {
-    background-color: rgb(245 158 11 / 0.13);
-  }
-
-  [class~='bg-amber-100'] {
-    background-color: rgb(245 158 11 / 0.22);
-  }
-
-  /*
-   * 带透明度的变体不会被上面的纯色规则命中，必须单独列出，
-   * 否则选中态（如来源筛选的 amber-50/60）在深色下会显示成刺眼的亮色块。
-   */
-  [class~='bg-amber-50/60'] {
-    background-color: rgb(245 158 11 / 0.1);
-  }
-
-  [class~='bg-red-50/40'] {
-    background-color: rgb(239 68 68 / 0.08);
-  }
-
-  [class~='bg-violet-50/80'] {
-    background-color: rgb(139 92 246 / 0.14);
-  }
-
-  [class~='bg-emerald-50/60'] {
-    background-color: rgb(16 185 129 / 0.1);
-  }
-
-  [class~='bg-sky-50/60'] {
-    background-color: rgb(14 165 233 / 0.1);
-  }
-
-  /* 「用一句话添加来源」卡片：浅色下是淡天蓝，深色下必须调暗，
-     否则 40% 的亮蓝叠在深底上会显示成一块刺眼的色块。 */
-  [class~='bg-sky-50/40'] {
-    background-color: rgb(14 165 233 / 0.08);
-  }
-
-  [class~='border-amber-100'],
-  [class~='border-amber-200'] {
-    border-color: rgb(251 191 36 / 0.32);
-  }
-
-  [class~='text-amber-600'] {
-    color: #fbbf24;
-  }
-
-  [class~='text-amber-700'] {
-    color: #fcd34d;
-  }
-
-  [class~='text-amber-800'] {
-    color: #fde68a;
-  }
-
-  [class~='text-amber-900'] {
-    color: #fef3c7;
-  }
-
-  [class~='bg-sky-50'] {
-    background-color: rgb(14 165 233 / 0.14);
-  }
-
-  [class~='border-sky-200'] {
-    border-color: rgb(56 189 248 / 0.32);
-  }
-
-  [class~='text-sky-800'] {
-    color: #7dd3fc;
-  }
-
-  [class~='bg-indigo-50'] {
-    background-color: rgb(99 102 241 / 0.16);
-  }
-
-  [class~='border-indigo-200'] {
-    border-color: rgb(129 140 248 / 0.32);
-  }
-
-  [class~='text-indigo-800'] {
-    color: #a5b4fc;
-  }
-
-  [class~='bg-violet-50'] {
-    background-color: rgb(139 92 246 / 0.16);
-  }
-
-  [class~='border-violet-100'],
-  [class~='border-violet-200'] {
-    border-color: rgb(167 139 250 / 0.32);
-  }
-
-  [class~='text-violet-500'] {
-    color: #c4b5fd;
-  }
-
-  [class~='text-violet-700'] {
-    color: #ddd6fe;
-  }
-
-  [class~='text-violet-800'] {
-    color: #ede9fe;
-  }
-
-  [class~='bg-blue-50'] {
-    background-color: rgb(59 130 246 / 0.16);
-  }
-
-  [class~='border-blue-200'] {
-    border-color: rgb(96 165 250 / 0.32);
-  }
-
-  [class~='text-blue-800'] {
-    color: #93c5fd;
-  }
-
-  [class~='bg-gold/70'] {
-    background-color: rgb(226 180 95 / 0.6);
-  }
-
-  [class~='hover:bg-slate-50']:hover {
-    background-color: rgb(148 163 184 / 0.08);
-  }
-
-  [class~='hover:bg-slate-100']:hover {
-    background-color: rgb(148 163 184 / 0.12);
-  }
-
-  [class~='hover:bg-slate-200']:hover {
-    background-color: rgb(148 163 184 / 0.16);
-  }
-
-  [class~='hover:bg-slate-800']:hover {
-    background-color: #365180;
-  }
-
-  [class~='hover:bg-red-50']:hover {
-    background-color: rgb(239 68 68 / 0.18);
-  }
-
-  [class~='hover:bg-amber-50']:hover {
-    background-color: rgb(245 158 11 / 0.18);
-  }
-
-  [class~='hover:border-slate-300']:hover {
-    border-color: #34486b;
-  }
-
-  [class~='focus:border-slate-400']:focus {
-    border-color: #4a5f85;
-  }
-
-  [class~='hover:text-slate-400']:hover {
-    color: #8a9bb3;
-  }
-
-  [class~='hover:text-slate-600']:hover {
-    color: #c5d2e4;
-  }
-
-  [class~='hover:text-slate-700']:hover {
-    color: #dbe5f3;
-  }
-
-  [class~='hover:text-ink']:hover {
-    color: #f2f7ff;
+@layer components {
+  .glass {
+    background-color: var(--glass-fill);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  /* 滚动边缘效果：内容在与玻璃相接处渐隐并模糊，而不是硬碰硬。 */
+  .scroll-edge {
+    position: relative;
+  }
+  .scroll-edge::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -12px;
+    height: 12px;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+    mask-image: linear-gradient(to bottom, #000, transparent);
+  }
+
+  .hairline {
+    box-shadow: 0 0 0 0.5px var(--separator);
+  }
+
+  /* 票根：两端打孔，中间一道虚线，优惠卷就这样变成一张票。 */
+  .ticket {
+    -webkit-mask-image:
+      radial-gradient(circle at 0 50%, transparent 4px, #000 calc(4px + 0.5px)),
+      radial-gradient(circle at 100% 50%, transparent 4px, #000 calc(4px + 0.5px));
+    mask-image:
+      radial-gradient(circle at 0 50%, transparent 4px, #000 calc(4px + 0.5px)),
+      radial-gradient(circle at 100% 50%, transparent 4px, #000 calc(4px + 0.5px));
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+
+  .large-title {
+    font-size: 2rem;
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  @media (min-width: 640px) {
+    .large-title {
+      font-size: 2.5rem;
+    }
+  }
+
+  .card {
+    border-radius: var(--radius-card);
+    background-color: var(--surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .field {
+    background-color: var(--fill);
+    border-radius: 12px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass {
+    background-color: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .scroll-edge::after {
+    display: none;
   }
 }

@@ -46,27 +46,42 @@ export default async function HomePage() {
         tagOptions={tagOptions}
         currentUserEmail={user?.email ?? null}
       />
-      {hotTags.length > 0 ? (
-        <footer className="border-t border-line px-4 py-8">
-          <div className="mx-auto w-full max-w-7xl">
-            <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-gold">
-              热门分类
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {hotTags.map((item) => (
-                <Link
-                  key={item.tag}
-                  href={`/tag/${encodeURIComponent(item.tag)}`}
-                  className="rounded-full border border-line bg-white px-3 py-1.5 text-xs text-slate-600 transition-colors hover:text-ink"
-                >
-                  {item.tag}
-                  <span className="ml-1 text-slate-300">{item.count}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </footer>
-      ) : null}
+      <footer className="border-t border-line px-4 pb-32 pt-8 sm:px-6 md:pb-10">
+        <div className="mx-auto w-full max-w-6xl">
+          {hotTags.length > 0 ? (
+            <>
+              <h2 className="text-[13px] font-semibold text-slate-500">
+                热门分类
+              </h2>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {hotTags.map((item) => (
+                  <Link
+                    key={item.tag}
+                    href={`/tag/${encodeURIComponent(item.tag)}`}
+                    className="rounded-full bg-slate-100 px-3.5 py-1.5 text-sm text-slate-600 transition-colors hover:bg-slate-200 hover:text-ink"
+                  >
+                    {item.tag}
+                    <span className="ml-1.5 text-slate-400 tabular-nums">
+                      {item.count}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </>
+          ) : null}
+          <p className="mt-8 text-[13px] text-slate-500">
+            只展示真实抓取到的优惠，不生成示例数据。
+            <a
+              href="https://github.com/Qianxia666/Daily-Deals"
+              target="_blank"
+              rel="noreferrer"
+              className="ml-2 text-ink underline-offset-4 hover:underline"
+            >
+              GitHub 仓库 ↗
+            </a>
+          </p>
+        </div>
+      </footer>
     </>
   );
 }

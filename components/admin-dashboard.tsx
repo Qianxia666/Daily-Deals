@@ -119,7 +119,7 @@ function StatusBadge({ ok }: { ok: boolean | null }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium leading-4',
+        'inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-medium leading-4',
         ok === null && 'border-line bg-slate-50 text-slate-500',
         ok === true &&
           'border-emerald-200 bg-emerald-50 text-emerald-700',
@@ -1305,13 +1305,13 @@ export function AdminDashboard() {
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex w-full max-w-3xl flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-6">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.24em] text-gold">
               Admin
             </p>
             <h1 className="mt-0.5 text-lg font-semibold tracking-tight text-ink">
               管理后台
             </h1>
-            <p className="mt-0.5 text-[11px] text-slate-500">
+            <p className="mt-0.5 text-[12px] text-slate-500">
               来源、刷新频率、公告与运行时配置
             </p>
           </div>
@@ -1388,7 +1388,7 @@ export function AdminDashboard() {
             placeholder="例如：本周新增 Epic 免费游戏，记得及时领取。"
             className="mt-3 w-full resize-y rounded-xl border border-line bg-white px-3 py-2.5 text-sm leading-relaxed text-ink transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400"
           />
-          <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="mt-1 flex items-center justify-between text-[12px] text-slate-400">
             <span>开启后显示在首页统计栏下方</span>
             <span className="tabular-nums">{announcementText.length}/500</span>
           </div>
@@ -1459,7 +1459,7 @@ export function AdminDashboard() {
                     : 'border-line bg-slate-50 hover:border-slate-300',
                 )}
               >
-                <span className="block text-[11px] text-slate-500">
+                <span className="block text-[12px] text-slate-500">
                   {item.label}
                 </span>
                 <span className="text-base font-semibold tabular-nums text-ink">
@@ -1469,7 +1469,7 @@ export function AdminDashboard() {
             ))}
           </div>
 
-          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+          <p className="mt-2 text-[12px] leading-relaxed text-slate-500">
             出站代理：强制走 Resin{' '}
             <span className="font-semibold tabular-nums text-slate-700">
               {proxyStats.on}
@@ -1525,7 +1525,7 @@ export function AdminDashboard() {
 
           {selectedSources.size > 0 ? (
             <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-slate-50 px-3 py-2">
-              <span className="text-[11px] text-slate-600">
+              <span className="text-[12px] text-slate-600">
                 已选 {selectedSources.size} 个
               </span>
               <Button
@@ -1564,7 +1564,7 @@ export function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setSelectedSources(new Set())}
-                className="ml-auto cursor-pointer text-[11px] text-slate-500 transition-colors hover:text-ink"
+                className="ml-auto cursor-pointer text-[12px] text-slate-500 transition-colors hover:text-ink"
               >
                 取消选择
               </button>
@@ -1573,7 +1573,7 @@ export function AdminDashboard() {
 
           <div className="mt-3 space-y-2">
             {visibleSources.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-line bg-slate-50/60 px-3 py-6 text-center text-[11px] text-slate-500">
+              <p className="rounded-xl border border-dashed border-line bg-slate-50/60 px-3 py-6 text-center text-[12px] text-slate-500">
                 没有符合筛选条件的来源
               </p>
             ) : null}
@@ -1612,18 +1612,18 @@ export function AdminDashboard() {
                         {source.name}
                       </span>
                       <StatusBadge ok={source.ok} />
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[12px] text-slate-400">
                         {source.id}
                       </span>
                       {source.builtin && (
-                        <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] text-slate-500">
+                        <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[12px] text-slate-500">
                           内置
                         </span>
                       )}
                       {source.state !== 'active' && (
                         <span
                           className={cn(
-                            'rounded-full border px-2 py-0.5 text-[10px]',
+                            'rounded-full border px-2 py-0.5 text-[12px]',
                             source.state === 'removed'
                               ? 'border-red-200 bg-red-50 text-red-600'
                               : 'border-slate-200 bg-white text-slate-500',
@@ -1633,7 +1633,7 @@ export function AdminDashboard() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 truncate text-[11px] text-slate-500">
+                    <p className="mt-1 truncate text-[12px] text-slate-500">
                       在架 {source.activeCount} · 更新{' '}
                       {formatDateTime(source.fetchedAt)} · 间隔{' '}
                       {source.refreshMinutes
@@ -1643,7 +1643,7 @@ export function AdminDashboard() {
                       {source.proxy !== 'inherit' && ` · ${PROXY_LABELS[source.proxy]}`}
                     </p>
                     {source.ok === false && (
-                      <p className="mt-1 truncate text-[11px] leading-relaxed text-red-700">
+                      <p className="mt-1 truncate text-[12px] leading-relaxed text-red-700">
                         异常：{source.error ?? '未知错误'}
                       </p>
                     )}
@@ -1736,7 +1736,7 @@ export function AdminDashboard() {
                     </button>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2">
-                  <label className="min-w-0 text-[11px] text-slate-500">
+                  <label className="min-w-0 text-[12px] text-slate-500">
                     名称
                     <Input
                       value={source.name}
@@ -1747,7 +1747,7 @@ export function AdminDashboard() {
                       className="mt-1"
                     />
                   </label>
-                  <label className="min-w-0 text-[11px] text-slate-500">
+                  <label className="min-w-0 text-[12px] text-slate-500">
                     {source.builtin ? '类型（内置解析器）' : '类型'}
                     {source.builtin ? (
                       <div className="mt-1 flex h-11 items-center rounded-xl border border-line bg-slate-50 px-3 text-sm text-slate-600">
@@ -1772,7 +1772,7 @@ export function AdminDashboard() {
                       </select>
                     )}
                   </label>
-                  <label className="min-w-0 text-[11px] text-slate-500 sm:col-span-2">
+                  <label className="min-w-0 text-[12px] text-slate-500 sm:col-span-2">
                     抓取地址
                     <Input
                       value={source.url}
@@ -1782,7 +1782,7 @@ export function AdminDashboard() {
                       className="mt-1"
                     />
                   </label>
-                  <label className="min-w-0 text-[11px] text-slate-500">
+                  <label className="min-w-0 text-[12px] text-slate-500">
                     独立刷新间隔（分钟）
                     <Input
                       type="number"
@@ -1800,7 +1800,7 @@ export function AdminDashboard() {
                       className="mt-1"
                     />
                   </label>
-                  <label className="min-w-0 text-[11px] text-slate-500">
+                  <label className="min-w-0 text-[12px] text-slate-500">
                     出站代理
                     <select
                       value={source.proxy}
@@ -1853,7 +1853,7 @@ export function AdminDashboard() {
             className="mt-4 rounded-xl border-dashed bg-sky-50/40 p-3"
             defaultOpen={false}
           >
-            <label className="block min-w-0 text-[11px] text-slate-500">
+            <label className="block min-w-0 text-[12px] text-slate-500">
               想添加什么网站
               <textarea
                 value={aiText}
@@ -1895,24 +1895,24 @@ export function AdminDashboard() {
 
             {aiJob && (
               <div className="mt-3 rounded-xl border border-line bg-white p-3">
-                <div className="flex items-center gap-2 text-[11px] text-slate-600">
+                <div className="flex items-center gap-2 text-[12px] text-slate-600">
                   <span className="font-medium">
                     {AI_STEPS.find((item) => item.key === aiJob.step)?.label ??
                       aiJob.step}
                   </span>
                   <span className="text-slate-400">{aiJob.progress}%</span>
                   {aiJob.status === 'failed' && (
-                    <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] text-red-600">
+                    <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[12px] text-red-600">
                       失败
                     </span>
                   )}
                   {aiJob.status === 'cancelled' && (
-                    <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] text-slate-500">
+                    <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[12px] text-slate-500">
                       已取消
                     </span>
                   )}
                   {aiJob.status === 'done' && (
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] text-emerald-700">
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[12px] text-emerald-700">
                       完成
                     </span>
                   )}
@@ -1931,7 +1931,7 @@ export function AdminDashboard() {
                   />
                 </div>
 
-                <div className="mt-2 max-h-32 overflow-y-auto rounded-lg bg-slate-50 p-2 text-[11px] leading-relaxed text-slate-600">
+                <div className="mt-2 max-h-32 overflow-y-auto rounded-lg bg-slate-50 p-2 text-[12px] leading-relaxed text-slate-600">
                   {aiJob.logs.length === 0 ? (
                     <p className="text-slate-400">等待开始…</p>
                   ) : (
@@ -1942,17 +1942,17 @@ export function AdminDashboard() {
                 </div>
 
                 {aiJob.error && (
-                  <p className="mt-2 text-[11px] text-red-600">{aiJob.error}</p>
+                  <p className="mt-2 text-[12px] text-red-600">{aiJob.error}</p>
                 )}
 
                 {aiJob.status === 'done' && aiJob.result && (
                   <div className="mt-3 border-t border-line pt-3">
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[12px] text-slate-500">
                       {aiJob.result.notes} · 将使用{' '}
                       {KIND_LABELS[aiJob.result.kind] ?? aiJob.result.kind}
                     </p>
                     <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                      <label className="min-w-0 text-[11px] text-slate-500">
+                      <label className="min-w-0 text-[12px] text-slate-500">
                         名称
                         <Input
                           value={aiName}
@@ -1961,7 +1961,7 @@ export function AdminDashboard() {
                           className="mt-1"
                         />
                       </label>
-                      <label className="min-w-0 text-[11px] text-slate-500">
+                      <label className="min-w-0 text-[12px] text-slate-500">
                         刷新间隔（分钟）
                         <Input
                           type="number"
@@ -1974,14 +1974,14 @@ export function AdminDashboard() {
                         />
                       </label>
                     </div>
-                    <p className="mt-2 truncate text-[11px] text-slate-500">
+                    <p className="mt-2 truncate text-[12px] text-slate-500">
                       抓取地址：{aiJob.result.fetchUrl}
                     </p>
                     <ol className="mt-2 space-y-1">
                       {aiJob.result.items.map((item, index) => (
                         <li
                           key={`${item.link}-${index}`}
-                          className="truncate text-[11px] text-slate-700"
+                          className="truncate text-[12px] text-slate-700"
                         >
                           <span className="mr-1 text-slate-400">
                             {index + 1}.
@@ -2032,7 +2032,7 @@ export function AdminDashboard() {
             defaultOpen={false}
           >
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className="min-w-0 text-[11px] text-slate-500">
+              <label className="min-w-0 text-[12px] text-slate-500">
                 名称
                 <Input
                   value={newSource.name}
@@ -2047,7 +2047,7 @@ export function AdminDashboard() {
                   className="mt-1"
                 />
               </label>
-              <label className="min-w-0 text-[11px] text-slate-500">
+              <label className="min-w-0 text-[12px] text-slate-500">
                 标识（可选）
                 <Input
                   value={newSource.id}
@@ -2061,7 +2061,7 @@ export function AdminDashboard() {
                   className="mt-1"
                 />
               </label>
-              <label className="min-w-0 text-[11px] text-slate-500 sm:col-span-2">
+              <label className="min-w-0 text-[12px] text-slate-500 sm:col-span-2">
                 RSS / 接口地址
                 <Input
                   value={newSource.url}
@@ -2075,7 +2075,7 @@ export function AdminDashboard() {
                   className="mt-1"
                 />
               </label>
-              <label className="min-w-0 text-[11px] text-slate-500">
+              <label className="min-w-0 text-[12px] text-slate-500">
                 类型
                 <select
                   value={newSource.kind}
@@ -2095,7 +2095,7 @@ export function AdminDashboard() {
                   <option value="ai_html">AI 网页抓取</option>
                 </select>
               </label>
-              <label className="min-w-0 text-[11px] text-slate-500">
+              <label className="min-w-0 text-[12px] text-slate-500">
                 独立刷新间隔（分钟）
                 <Input
                   type="number"
@@ -2134,7 +2134,7 @@ export function AdminDashboard() {
           </CollapsibleSection>
 
           <div className="mt-4 flex items-center justify-between gap-3">
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[12px] text-slate-500">
               最近抓取：{formatDateTime(data?.fetchedAt ?? null)}
             </p>
             <Button onClick={save} disabled={saving}>
@@ -2177,7 +2177,7 @@ export function AdminDashboard() {
           }
           defaultOpen={false}
         >
-          <div className="mt-3 grid gap-2 text-[11px] text-slate-600 sm:grid-cols-3">
+          <div className="mt-3 grid gap-2 text-[12px] text-slate-600 sm:grid-cols-3">
             <div className="rounded-xl border border-line bg-slate-50 px-3 py-2">
               状态：
               <span
@@ -2250,7 +2250,7 @@ export function AdminDashboard() {
           }
           defaultOpen={false}
         >
-          <div className="mt-3 grid gap-2 text-[11px] text-slate-600 sm:grid-cols-3">
+          <div className="mt-3 grid gap-2 text-[12px] text-slate-600 sm:grid-cols-3">
             <div className="rounded-xl border border-line bg-slate-50 px-3 py-2">
               状态：
               <span
@@ -2280,7 +2280,7 @@ export function AdminDashboard() {
 
           {data?.tags.running ? (
             <div className="mt-3">
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
+              <div className="flex items-center justify-between text-[12px] text-slate-500">
                 <span>
                   处理中：{data.tags.processed} / {data.tags.batchTotal}
                 </span>
@@ -2311,7 +2311,7 @@ export function AdminDashboard() {
           ) : null}
 
           {data?.tags.lastError ? (
-            <p className="mt-3 text-[11px] text-red-600">
+            <p className="mt-3 text-[12px] text-red-600">
               {data.tags.lastError}
             </p>
           ) : null}
@@ -2326,16 +2326,16 @@ export function AdminDashboard() {
           defaultOpen={false}
         >
           {pendingTagCandidates.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-dashed border-line bg-slate-50 px-3 py-4 text-center text-[11px] text-slate-500">
+            <p className="mt-3 rounded-xl border border-dashed border-line bg-slate-50 px-3 py-4 text-center text-[12px] text-slate-500">
               暂无待审核候选
             </p>
           ) : (
             <>
-              <p className="mt-3 text-[11px] text-slate-500">
+              <p className="mt-3 text-[12px] text-slate-500">
                 共 {pendingTagCandidates.length} 条待审核，按使用次数从高到低排列。
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-slate-50 px-3 py-2">
-                <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                <label className="flex items-center gap-1.5 text-[12px] text-slate-600">
                   <input
                     type="checkbox"
                     className="size-3.5 accent-gold"
@@ -2344,7 +2344,7 @@ export function AdminDashboard() {
                   />
                   全选本页
                 </label>
-                <span className="text-[11px] tabular-nums text-slate-500">
+                <span className="text-[12px] tabular-nums text-slate-500">
                   已选 {selectedCandidates.size} 条
                 </span>
                 <div className="ml-auto flex items-center gap-1.5">
@@ -2404,11 +2404,11 @@ export function AdminDashboard() {
                     <span className="text-sm font-medium text-ink">
                       {item.tag}
                     </span>
-                    <span className="text-[11px] tabular-nums text-slate-500">
+                    <span className="text-[12px] tabular-nums text-slate-500">
                       {item.count} 条
                     </span>
                     {ready && (
-                      <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+                      <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[12px] font-medium text-amber-700">
                         可转正
                       </span>
                     )}
@@ -2443,7 +2443,7 @@ export function AdminDashboard() {
               })}
               </div>
               {candidateTotalPages > 1 && (
-                <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-slate-500">
+                <div className="mt-3 flex items-center justify-center gap-2 text-[12px] text-slate-500">
                   <Button
                     variant="outline"
                     size="sm"
@@ -2515,7 +2515,7 @@ export function AdminDashboard() {
                   {group}
                 </h3>
                 {group === 'AI 改写与搜索' && (
-                  <div className="mt-2 space-y-1 rounded-xl border border-line bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                  <div className="mt-2 space-y-1 rounded-xl border border-line bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
                     <div className="font-medium text-slate-700">实际调用模型</div>
                     <div>
                       AI 改写：{runtimeValues.LLM_MODEL?.trim() || '未配置（AI 改写关闭）'}
@@ -2531,7 +2531,7 @@ export function AdminDashboard() {
                       {runtimeValues.DEDUPE_AI_MODEL?.trim() ||
                         `同改写（${runtimeValues.LLM_MODEL?.trim() || '未配置'}）`}
                     </div>
-                    <div className="text-[10px] text-slate-400">
+                    <div className="text-[12px] text-slate-400">
                       以上为当前生效值；优惠列表里的「AI 模型」是入库当时的记录，历史条目不会变。
                     </div>
                     {(data?.aiUsage?.length ?? 0) > 0 && (
@@ -2539,7 +2539,7 @@ export function AdminDashboard() {
                         <div className="mb-1 font-medium text-slate-700">
                           最近 AI 调用
                         </div>
-                        <div className="space-y-0.5 font-mono text-[10px] leading-4">
+                        <div className="space-y-0.5 font-mono text-[12px] leading-4">
                           {data!.aiUsage.slice(0, 8).map((call, index) => (
                             <div key={`${call.at}-${index}`}>
                               {call.at.slice(11, 19)} {call.purpose} → {call.model}
@@ -2569,7 +2569,7 @@ export function AdminDashboard() {
                       )}
                       测试 Resin 出口
                     </Button>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[12px] text-slate-500">
                       {resinResult ??
                         '先保存上面的配置，再点这里确认代理能否真正出网'}
                     </span>
@@ -2585,7 +2585,7 @@ export function AdminDashboard() {
                     <label
                       key={field.key}
                       className={cn(
-                        'min-w-0 text-[11px] text-slate-500',
+                        'min-w-0 text-[12px] text-slate-500',
                         field.type === 'textarea' && 'sm:col-span-2',
                       )}
                     >
@@ -2680,7 +2680,7 @@ export function AdminDashboard() {
                         />
                       )}
 
-                      <span className="mt-1 block text-[10px] leading-relaxed text-slate-400">
+                      <span className="mt-1 block text-[12px] leading-relaxed text-slate-400">
                         {inactive
                           ? '当前「AI 搜索范围」为所有在架优惠，此项不生效；切换为按天数后才使用。'
                           : field.description}
@@ -2703,7 +2703,7 @@ export function AdminDashboard() {
             {saveState && (
               <span
                 className={cn(
-                  'text-[11px]',
+                  'text-[12px]',
                   saveState.type === 'ok'
                     ? 'text-emerald-600'
                     : 'text-red-600',

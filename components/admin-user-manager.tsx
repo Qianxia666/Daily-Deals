@@ -278,7 +278,7 @@ export function AdminUserManager() {
       }
       description="可查看和修改用户邮箱、重置密码、管理订阅关键词与推送渠道。密码为加盐哈希，无法查看原密码。"
       actions={
-        <span className="text-[11px] text-slate-400">共 {total} 个账号</span>
+        <span className="text-[12px] text-slate-400">共 {total} 个账号</span>
       }
       defaultOpen
     >
@@ -329,7 +329,7 @@ export function AdminUserManager() {
       {message && !detail && (
         <p
           className={cn(
-            'mt-3 rounded-lg px-3 py-2 text-[11px]',
+            'mt-3 rounded-lg px-3 py-2 text-[12px]',
             message.type === 'ok'
               ? 'bg-emerald-50 text-emerald-700'
               : 'bg-red-50 text-red-700',
@@ -366,7 +366,7 @@ export function AdminUserManager() {
                     </span>
                   )}
                 </p>
-                <p className="mt-0.5 text-[10px] text-slate-400">
+                <p className="mt-0.5 text-[12px] text-slate-400">
                   注册 {formatDateTime(user.createdAt)} · 最近登录{' '}
                   {formatDateTime(user.lastLoginAt)} · {user.subscriptionCount} 个订阅 ·{' '}
                   {user.channelCount} 个机器人 · 今日 AI {user.aiQuotaUsed} 次
@@ -387,7 +387,7 @@ export function AdminUserManager() {
       )}
 
       {total > pageSize && (
-        <div className="mt-3 flex items-center justify-between text-[11px] text-slate-500">
+        <div className="mt-3 flex items-center justify-between text-[12px] text-slate-500">
           <span>
             第 {page} / {totalPages} 页
           </span>
@@ -428,7 +428,7 @@ export function AdminUserManager() {
                     <h3 className="text-sm font-semibold text-ink">
                       {detail.user.email}
                     </h3>
-                    <p className="mt-0.5 text-[10px] text-slate-400">
+                    <p className="mt-0.5 text-[12px] text-slate-400">
                       注册 {formatDateTime(detail.user.createdAt)} · 最近登录{' '}
                       {formatDateTime(detail.user.lastLoginAt)} · 今日 AI{' '}
                       {detail.user.aiQuotaUsed}/{detail.aiQuotaLimit || '不限'} 次
@@ -449,7 +449,7 @@ export function AdminUserManager() {
                 {message && (
                   <p
                     className={cn(
-                      'mt-3 rounded-lg px-3 py-2 text-[11px]',
+                      'mt-3 rounded-lg px-3 py-2 text-[12px]',
                       message.type === 'ok'
                         ? 'bg-emerald-50 text-emerald-700'
                         : 'bg-red-50 text-red-700',
@@ -464,7 +464,7 @@ export function AdminUserManager() {
                     账号设置
                   </h4>
                   <div className="mt-2 flex flex-wrap items-end gap-2">
-                    <label className="min-w-0 flex-1 text-[11px] text-slate-500">
+                    <label className="min-w-0 flex-1 text-[12px] text-slate-500">
                       邮箱
                       <Input
                         value={emailDraft}
@@ -491,7 +491,7 @@ export function AdminUserManager() {
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-end gap-2">
-                    <label className="min-w-0 flex-1 text-[11px] text-slate-500">
+                    <label className="min-w-0 flex-1 text-[12px] text-slate-500">
                       重置密码
                       <Input
                         type="password"
@@ -527,7 +527,7 @@ export function AdminUserManager() {
                       重置密码
                     </Button>
                   </div>
-                  <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+                  <p className="mt-1 text-[12px] leading-relaxed text-slate-400">
                     重置密码后该用户所有登录会话立即失效，请把新密码单独告知用户。
                   </p>
 
@@ -586,7 +586,7 @@ export function AdminUserManager() {
                   </div>
 
                   {detail.subscriptions.length === 0 ? (
-                    <p className="mt-2 text-[11px] text-slate-400">
+                    <p className="mt-2 text-[12px] text-slate-400">
                       还没有订阅关键词
                     </p>
                   ) : (
@@ -705,7 +705,7 @@ export function AdminUserManager() {
                     推送渠道（{detail.channels.length}）
                   </h4>
                   {detail.channels.length === 0 ? (
-                    <p className="mt-2 text-[11px] text-slate-400">
+                    <p className="mt-2 text-[12px] text-slate-400">
                       还没有绑定机器人
                     </p>
                   ) : (
@@ -724,7 +724,7 @@ export function AdminUserManager() {
                                 </span>
                               )}
                             </p>
-                            <p className="mt-0.5 truncate text-[10px] text-slate-400">
+                            <p className="mt-0.5 truncate text-[12px] text-slate-400">
                               {maskSecret(channel.webhook)}
                             </p>
                           </div>
@@ -740,7 +740,7 @@ export function AdminUserManager() {
                       ))}
                     </ul>
                   )}
-                  <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+                  <p className="mt-1 text-[12px] leading-relaxed text-slate-400">
                     Webhook 只脱敏展示，管理员不能查看完整密钥。
                   </p>
                 </div>
@@ -750,17 +750,17 @@ export function AdminUserManager() {
                     最近推送
                   </h4>
                   {detail.deliveries.length === 0 ? (
-                    <p className="mt-2 text-[11px] text-slate-400">
+                    <p className="mt-2 text-[12px] text-slate-400">
                       暂无推送记录
                     </p>
                   ) : (
                     <ul className="mt-2 divide-y divide-line/70">
                       {detail.deliveries.map((delivery) => (
                         <li key={delivery.id} className="py-1.5">
-                          <p className="truncate text-[11px] text-ink">
+                          <p className="truncate text-[12px] text-ink">
                             {delivery.title}
                           </p>
-                          <p className="text-[10px] text-slate-400">
+                          <p className="text-[12px] text-slate-400">
                             {delivery.keyword} · {delivery.channelName} ·{' '}
                             {delivery.status === 'sent'
                               ? '已发送'

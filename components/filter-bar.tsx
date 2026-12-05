@@ -1,216 +1,60 @@
-import {
-  Bookmark,
-  LoaderCircle,
-  Search,
-  Settings2,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { Check, SlidersHorizontal } from 'lucide-react';
 import type { SourceId, SourceStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
-
-export type SearchMode = 'ai' | 'keyword';
+import { Chip } from './ui/search-field';
 
 interface FilterBarProps {
-  inputRef?: React.RefObject<HTMLInputElement | null>;
-  query: string;
-  onQueryChange: (value: string) => void;
-  onSearch: () => void;
-  onClearSearch: () => void;
-  searching: boolean;
-  searchError: string | null;
-  mode: SearchMode;
-  placeholderTag: string;
   sources: SourceStatus[];
   totalActive: number;
   selectedSources: Set<SourceId>;
   onToggleSource: (source: SourceId) => void;
   onClearSources: () => void;
-  favoritesOnly: boolean;
-  favoriteCount: number;
-  onToggleFavorites: () => void;
   preferencesOnly: boolean;
-  onTogglePreferences: () => void;
   onEditPreferences: () => void;
   hasFilters: boolean;
   onClearFilters: () => void;
 }
 
-interface ChipProps {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-  className?: string;
-}
-
-function Chip({ active, onClick, children, className }: ChipProps) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-medium transition-colors duration-200',
-        active
-          ? 'border-ink bg-ink text-white'
-          : 'border-line bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50',
-        className,
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
+/** 来源筛选：一行可横向滚动的胶囊，选中反色并带对勾。 */
 export function FilterBar({
-  inputRef,
-  query,
-  onQueryChange,
-  onSearch,
-  onClearSearch,
-  searching,
-  searchError,
-  mode,
-  placeholderTag,
   sources,
   totalActive,
   selectedSources,
   onToggleSource,
   onClearSources,
-  favoritesOnly,
-  favoriteCount,
-  onToggleFavorites,
   preferencesOnly,
-  onTogglePreferences,
   onEditPreferences,
   hasFilters,
   onClearFilters,
 }: FilterBarProps) {
   return (
-    <section
-      aria-label="搜索与筛选"
-      className="rounded-2xl border border-line bg-white p-3.5 shadow-sm sm:p-4"
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSearch();
-        }}
-        className="flex items-stretch gap-2"
-      >
-        <div className="relative min-w-0 flex-1">
-          {mode === 'ai' ? (
-            <Sparkles
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-violet-500"
-              aria-hidden="true"
-            />
-          ) : (
-            <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-              aria-hidden="true"
-            />
-          )}
-          <Input
-            ref={inputRef}
-            type="search"
-            inputMode="search"
-            value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder={
-              mode === 'ai'
-                ? `AI 搜索：${placeholderTag || '免费云服务器、视频会员、游戏…'}`
-                : '搜索标题、摘要或来源…'
-            }
-            aria-label={mode === 'ai' ? 'AI 搜索优惠' : '普通搜索优惠'}
-            className="pl-10 pr-11"
-          />
-          {query && (
-            <button
-              type="button"
-              aria-label="清空搜索"
-              onClick={onClearSearch}
-              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-        <Button
-          type="submit"
-          disabled={!query.trim() || searching}
-          className="w-11 shrink-0 px-0 sm:w-auto sm:px-4"
-          aria-label={mode === 'ai' ? '开始 AI 搜索' : '开始普通搜索'}
-        >
-          {searching ? (
-            <LoaderCircle
-              className="h-4 w-4 animate-spin"
-              aria-hidden="true"
-            />
-          ) : mode === 'ai' ? (
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <Search className="h-4 w-4" aria-hidden="true" />
-          )}
-          <span className="hidden sm:inline">
-            {searching ? '搜索中' : mode === 'ai' ? 'AI 搜索' : '搜索'}
-          </span>
-        </Button>
-      </form>
-
-      {searchError && (
-        <p className="mt-1.5 text-[11px] text-red-600">{searchError}</p>
-      )}
-
-      <div className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-0.5 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+    <section aria-label="来源筛选">
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 sm:-mx-6 sm:px-6 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
         <Chip
           active={selectedSources.size === 0}
           onClick={onClearSources}
+          label={`全部来源，共 ${totalActive} 条`}
         >
           全部来源
           <span
             className={cn(
               'tabular-nums',
-              selectedSources.size === 0 ? 'text-white/70' : 'text-slate-500',
+              selectedSources.size === 0 ? 'text-white/70' : 'text-slate-400',
             )}
           >
             {totalActive}
           </span>
         </Chip>
-        <Chip active={preferencesOnly} onClick={onTogglePreferences}>
-          <Sparkles
-            className={cn('h-3.5 w-3.5', preferencesOnly && 'fill-current')}
-            aria-hidden="true"
-          />
-          猜你喜欢
-        </Chip>
         {preferencesOnly && (
           <button
             type="button"
-            aria-label="调整兴趣偏好"
-            title="调整兴趣偏好"
             onClick={onEditPreferences}
-            className="flex h-11 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-white text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-ink"
+            className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-violet-50 px-4 text-sm font-medium text-violet-700 transition-colors hover:bg-violet-100"
           >
-            <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            调整兴趣
           </button>
         )}
-        <Chip active={favoritesOnly} onClick={onToggleFavorites}>
-          <Bookmark
-            className={cn('h-3.5 w-3.5', favoritesOnly && 'fill-current')}
-            aria-hidden="true"
-          />
-          我的收藏
-          <span
-            className={cn(
-              'tabular-nums',
-              favoritesOnly ? 'text-white/70' : 'text-slate-500',
-            )}
-          >
-            {favoriteCount}
-          </span>
-        </Chip>
         {sources.map((source) => {
           const active = selectedSources.has(source.id);
           return (
@@ -218,12 +62,14 @@ export function FilterBar({
               key={source.id}
               active={active}
               onClick={() => onToggleSource(source.id)}
+              label={`${active ? '取消筛选来源' : '筛选来源'}：${source.name}`}
             >
+              {active && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
               {source.name}
               <span
                 className={cn(
                   'tabular-nums',
-                  active ? 'text-white/70' : 'text-slate-500',
+                  active ? 'text-white/70' : 'text-slate-400',
                 )}
               >
                 {source.count}
@@ -231,19 +77,16 @@ export function FilterBar({
             </Chip>
           );
         })}
-      </div>
-
-      {hasFilters && (
-        <div className="mt-2.5 flex items-center justify-end border-t border-line pt-2.5">
+        {hasFilters && (
           <button
             type="button"
             onClick={onClearFilters}
-            className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-2 text-xs font-medium text-slate-600 underline-offset-4 transition-colors hover:text-ink hover:underline"
+            className="inline-flex h-10 shrink-0 cursor-pointer items-center rounded-full px-3 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-ink"
           >
             清空筛选
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }
