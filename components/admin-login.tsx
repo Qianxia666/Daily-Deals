@@ -99,7 +99,7 @@ export function AdminLogin() {
           </form>
         </div>
 
-        <p className="mt-4 text-center text-[11px] text-slate-400">
+        <p className="mt-4 text-center text-[12px] text-slate-400">
           密码可在服务端环境变量或后台运行时配置中修改
         </p>
       </div>

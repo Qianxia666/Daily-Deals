@@ -7,6 +7,7 @@ import {
   SearchX,
   Sparkles,
   Tag,
+  UserRound,
   WifiOff,
 } from 'lucide-react';
 import {
@@ -25,12 +26,15 @@ import type {
 import { useRouter } from 'next/navigation';
 import { useDealSearch, PENDING_SEARCH_KEY } from '@/lib/use-deal-search';
 import { DealMasonry } from './deal-masonry';
-import { FilterBar, type SearchMode } from './filter-bar';
+import { FilterBar } from './filter-bar';
 import { PreferenceDialog, type PreferenceOption } from './preference-dialog';
-import { LoadingScreen } from './loading-screen';
-import { StatsBar } from './stats-bar';
+import { BottomTabBar, type HomeTab } from './bottom-tab-bar';
+import { AnnouncementBanner, StatsBar } from './stats-bar';
 import { Button } from './ui/button';
+import { SearchField, Segmented } from './ui/search-field';
+import type { SearchMode } from '@/lib/use-deal-search';
 import { useLocalDealStates } from './use-local-deal-states';
+import { cn } from '@/lib/utils';
 
 const EMPTY_STATS = {
   activeCount: 0,
@@ -46,8 +50,6 @@ const FILTERS_KEY = 'daily-deals.filters.v1';
 const PREFERENCES_KEY = 'daily-deals.preferences.v1';
 const MAX_PREFERENCES = 5;
 const PAGE_SIZE = 30;
-const SPLASH_MIN_MS = 400;
-const SPLASH_FADE_MS = 300;
 
 export function DealsApp({
   initialSite,
@@ -93,11 +95,12 @@ export function DealsApp({
   const [preferenceTags, setPreferenceTags] = useState<string[]>([]);
   const [preferencesOnly, setPreferencesOnly] = useState(false);
   const [preferenceDialogOpen, setPreferenceDialogOpen] = useState(false);
-  const [splashPhase, setSplashPhase] = useState<
-    'visible' | 'leaving' | 'hidden'
-  >('visible');
+  // 大标题随滚动收起：顶栏用负 top 粘住，标题自然滑出视口，不产生跳动。
+  const [largeTitleHeight, setLargeTitleHeight] = useState(0);
+  const [collapsed, setCollapsed] = useState(false);
+  const largeTitleRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
 
-  const splashStartedAtRef = useRef(Date.now());
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const dataRef = useRef<DealsListResponse | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -109,36 +112,38 @@ export function DealsApp({
     dataRef.current = data;
   }, [data]);
 
-  // 首屏全屏加载：数据就绪后至少展示 400ms，再淡出 300ms，避免一闪而过。
   useEffect(() => {
-    if (splashPhase !== 'visible') return;
-    if (!data && !loadError) return;
+    const node = largeTitleRef.current;
+    if (!node) return;
+    // contentRect 不含 padding，这里需要 border-box 高度才能把大标题完整推出视口。
+    const observer = new ResizeObserver(([entry]) => {
+      setLargeTitleHeight(Math.round(entry.target.getBoundingClientRect().height));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
-    const elapsed = Date.now() - splashStartedAtRef.current;
-    const timer = window.setTimeout(
-      () => setSplashPhase('leaving'),
-      Math.max(0, SPLASH_MIN_MS - elapsed),
-    );
-    return () => window.clearTimeout(timer);
-  }, [data, loadError, splashPhase]);
-
+  // 大标题随滚动同步滑出（与 iOS 大标题行为一致），到顶后只留紧凑栏 + 搜索框。
   useEffect(() => {
-    if (splashPhase !== 'leaving') return;
-    const timer = window.setTimeout(
-      () => setSplashPhase('hidden'),
-      SPLASH_FADE_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [splashPhase]);
-
-  useEffect(() => {
-    if (splashPhase === 'hidden') return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previous;
+    const header = headerRef.current;
+    let frame = 0;
+    const apply = () => {
+      frame = 0;
+      const y = window.scrollY;
+      if (header) header.style.top = `${-Math.min(y, largeTitleHeight)}px`;
+      const next = y > Math.max(0, largeTitleHeight - 8);
+      setCollapsed((previous) => (previous === next ? previous : next));
     };
-  }, [splashPhase]);
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    apply();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [largeTitleHeight]);
 
   // 按 / 快速聚焦搜索框（输入框内不拦截）。
   useEffect(() => {
@@ -255,14 +260,16 @@ export function DealsApp({
     });
   }, [data]);
 
-  // 首次进入且从未选择过偏好时，等首屏加载完成后再弹窗。
+  // 首次进入且从未选择过偏好时，等首屏数据到位后再弹窗。
+  const preferencePromptedRef = useRef(false);
   useEffect(() => {
-    if (!filtersReady || hasStoredPreferencesRef.current) return;
-    if (splashPhase !== 'hidden') return;
+    if (!filtersReady || !data || hasStoredPreferencesRef.current) return;
+    if (preferencePromptedRef.current) return;
+    preferencePromptedRef.current = true;
 
-    const timer = window.setTimeout(() => setPreferenceDialogOpen(true), 300);
+    const timer = window.setTimeout(() => setPreferenceDialogOpen(true), 400);
     return () => window.clearTimeout(timer);
-  }, [filtersReady, splashPhase]);
+  }, [filtersReady, data]);
 
   const fetchPage = useCallback(
     async (
@@ -600,6 +607,29 @@ export function DealsApp({
     setFavoritesOnly(false);
   }, [preferenceTags.length]);
 
+  const currentTab: HomeTab = favoritesOnly
+    ? 'favorites'
+    : preferencesOnly
+      ? 'forYou'
+      : 'all';
+
+  const handleTabChange = useCallback(
+    (tab: HomeTab) => {
+      if (tab === 'favorites') {
+        setFavoritesOnly(true);
+        setPreferencesOnly(false);
+        return;
+      }
+      setFavoritesOnly(false);
+      if (tab === 'forYou') {
+        togglePreferences();
+        return;
+      }
+      setPreferencesOnly(false);
+    },
+    [togglePreferences],
+  );
+
   const handleAiSearch = useCallback(
     async (
       tagOverride?: string,
@@ -773,7 +803,7 @@ export function DealsApp({
     if (loadError) {
       content = (
         <EmptyState
-          icon={<WifiOff className="h-5 w-5" aria-hidden="true" />}
+          icon={<WifiOff className="h-6 w-6" aria-hidden="true" />}
           title="无法加载数据"
           description={`请确认服务已启动并稍后重试。（${loadError}）`}
           action={
@@ -784,26 +814,22 @@ export function DealsApp({
         />
       );
     } else {
-      content = null;
+      content = <SkeletonCards />;
     }
   } else if (filteredItems.length === 0) {
     if (activeTag) {
       content = (
         <EmptyState
-          icon={<SearchX className="h-5 w-5" aria-hidden="true" />}
+          icon={<SearchX className="h-6 w-6" aria-hidden="true" />}
           title="该标签暂无在架优惠"
           description={`标签「${activeTag}」下暂时没有可展示的优惠，可以关闭标签筛选查看全部。`}
-          action={
-            <Button variant="outline" onClick={clearFilters}>
-              查看全部优惠
-            </Button>
-          }
+          action={<Button onClick={clearFilters}>查看全部优惠</Button>}
         />
       );
     } else if (aiQuery && aiResult) {
       content = (
         <EmptyState
-          icon={<SearchX className="h-5 w-5" aria-hidden="true" />}
+          icon={<SearchX className="h-6 w-6" aria-hidden="true" />}
           title={
             aiResult?.mode === 'ai'
               ? 'AI 没有找到相关优惠'
@@ -825,16 +851,14 @@ export function DealsApp({
                       onClick={() => void handleAiSearch(item.tag)}
                     >
                       {item.tag}
-                      <span className="text-xs text-slate-500">
+                      <span className="tabular-nums text-slate-400">
                         {item.count}
                       </span>
                     </Button>
                   ))}
                 </div>
               )}
-              <Button variant="outline" onClick={clearFilters}>
-                查看全部优惠
-              </Button>
+              <Button onClick={clearFilters}>查看全部优惠</Button>
             </div>
           }
         />
@@ -842,20 +866,18 @@ export function DealsApp({
     } else if (preferencesOnly) {
       content = (
         <EmptyState
-          icon={<Sparkles className="h-5 w-5" aria-hidden="true" />}
+          icon={<Sparkles className="h-6 w-6" aria-hidden="true" />}
           title="所选品类暂时没有在架优惠"
           description={`你关注的「${preferenceTags.join('、')}」暂时没有可展示内容，可以调整偏好或查看全部优惠。`}
           action={
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="flex flex-wrap justify-center gap-3">
               <Button
                 variant="outline"
                 onClick={() => setPreferenceDialogOpen(true)}
               >
                 调整偏好
               </Button>
-              <Button variant="outline" onClick={clearFilters}>
-                查看全部优惠
-              </Button>
+              <Button onClick={clearFilters}>查看全部优惠</Button>
             </div>
           }
         />
@@ -865,10 +887,7 @@ export function DealsApp({
         content = (
           <EmptyState
             icon={
-              <LoaderCircle
-                className="h-5 w-5 animate-spin"
-                aria-hidden="true"
-              />
+              <LoaderCircle className="h-6 w-6 animate-spin" aria-hidden="true" />
             }
             title="正在抓取首批优惠"
             description="服务已启动，正在从各来源并行抓取。完成后内容会自动出现，无需刷新页面。"
@@ -877,7 +896,7 @@ export function DealsApp({
       } else if (!data.fetchedAt) {
         content = (
           <EmptyState
-            icon={<Inbox className="h-5 w-5" aria-hidden="true" />}
+            icon={<Inbox className="h-6 w-6" aria-hidden="true" />}
             title="尚未完成首轮抓取"
             description="请等待定时任务自动执行，或让管理员在后台手动触发抓取。"
           />
@@ -885,7 +904,7 @@ export function DealsApp({
       } else {
         content = (
           <EmptyState
-            icon={<Inbox className="h-5 w-5" aria-hidden="true" />}
+            icon={<Inbox className="h-6 w-6" aria-hidden="true" />}
             title="当前暂无在架优惠"
             description="各来源暂未返回符合条件的条目。下一轮抓取会自动更新。"
           />
@@ -894,33 +913,25 @@ export function DealsApp({
     } else if (favoritesOnly && favoriteCount === 0) {
       content = (
         <EmptyState
-          icon={<Bookmark className="h-5 w-5" aria-hidden="true" />}
+          icon={<Bookmark className="h-6 w-6" aria-hidden="true" />}
           title="还没有收藏的优惠"
-          description="点击卡片底部的「收藏」按钮即可收藏，状态会保存在当前浏览器，刷新后依然保留。"
-          action={
-            <Button variant="outline" onClick={clearFilters}>
-              查看全部优惠
-            </Button>
-          }
+          description="点击卡片右上角的书签即可收藏，状态会保存在当前浏览器，刷新后依然保留。"
+          action={<Button onClick={clearFilters}>查看全部优惠</Button>}
         />
       );
     } else if (hasFilters) {
       content = (
         <EmptyState
-          icon={<SearchX className="h-5 w-5" aria-hidden="true" />}
+          icon={<SearchX className="h-6 w-6" aria-hidden="true" />}
           title="没有符合条件的优惠"
           description="试试减少筛选条件，或换一个搜索关键词。"
-          action={
-            <Button variant="outline" onClick={clearFilters}>
-              清空筛选
-            </Button>
-          }
+          action={<Button onClick={clearFilters}>清空筛选</Button>}
         />
       );
     } else {
       content = (
         <EmptyState
-          icon={<Inbox className="h-5 w-5" aria-hidden="true" />}
+          icon={<Inbox className="h-6 w-6" aria-hidden="true" />}
           title="暂无在架优惠"
           description="下一轮抓取会自动更新。"
         />
@@ -939,7 +950,7 @@ export function DealsApp({
         {hasMore ? (
           <div
             ref={loadMoreRef}
-            className="mt-4 flex flex-col items-center gap-2"
+            className="mt-5 flex flex-col items-center gap-2"
           >
             <Button
               variant="outline"
@@ -953,13 +964,13 @@ export function DealsApp({
                     displayTotal - visibleItems.length,
                   )} 条）`}
             </Button>
-            <p className="text-[11px] text-slate-400">
+            <p className="tabular-nums text-[13px] text-slate-500">
               已加载 {visibleItems.length} / {displayTotal} 条
             </p>
           </div>
         ) : (
           visibleItems.length > PAGE_SIZE && (
-            <p className="mt-4 text-center text-[11px] text-slate-400">
+            <p className="mt-5 text-center text-[13px] tabular-nums text-slate-500">
               已显示全部 {visibleItems.length} 条
             </p>
           )
@@ -968,89 +979,147 @@ export function DealsApp({
     );
   }
 
+  const accountHref = currentUserEmail ? '/account' : '/login';
+  const sortHint = activeTag
+    ? '按标签筛选'
+    : aiQuery
+      ? aiResult?.mode === 'ai'
+        ? '按 AI 相关度排序'
+        : '按关键词匹配排序'
+      : '按发布时间从新到旧';
+
   return (
     <>
-      <div className="min-h-dvh">
-      <header className="border-b border-line bg-white">
-        <div className="mx-auto w-full max-w-6xl px-4 pb-4 pt-5 sm:px-6 sm:pt-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold">
-                {site.label}
-              </p>
-              <h1 className="mt-1 text-[22px] font-semibold tracking-tight text-ink sm:text-2xl">
-                {site.title}
-              </h1>
-              <p className="mt-1 text-xs text-slate-500">{site.tagline}</p>
+      {/* 功能层：玻璃顶栏。用负 top 粘住，大标题随滚动自然滑出。 */}
+      <header ref={headerRef} className="sticky top-0 z-40">
+        <div className="glass scroll-edge">
+          <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+            <div ref={largeTitleRef} className="pb-3 pt-2 sm:pb-4 sm:pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="min-w-0 truncate text-[13px] font-semibold text-gold">
+                  {site.label}
+                </p>
+                {/* 移动端：账号入口占导航栏右上角动作位，不单独占一行 */}
+                <a
+                  href={accountHref}
+                  aria-label={currentUserEmail ? '我的账号' : '登录'}
+                  className="-mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-ink transition-colors hover:bg-slate-200 md:hidden"
+                >
+                  <UserRound className="h-5 w-5" aria-hidden="true" />
+                </a>
+              </div>
+              <h1 className="large-title mt-0.5 text-ink">{site.title}</h1>
+              {site.tagline && (
+                <p className="mt-1.5 text-[15px] text-slate-500">{site.tagline}</p>
+              )}
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <a
-                href={currentUserEmail ? '/account' : '/login'}
-                className="inline-flex h-9 items-center rounded-full border border-line bg-white px-3 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-ink"
-              >
-                {currentUserEmail ? '我的账号' : '登录'}
-              </a>
-              <a
-                href="https://github.com/Qianxia666/Daily-Deals"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="打开 GitHub 仓库"
-                title="GitHub 仓库"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-white text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-ink"
-              >
-                <GithubIcon className="h-4 w-4" />
-              </a>
+
+            <div className="flex h-14 items-center gap-3">
+              <div className="grid min-w-0 flex-1 [&>*]:[grid-area:1/1]">
+                <p
+                  aria-hidden="true"
+                  className={cn(
+                    'self-center truncate text-[17px] font-semibold text-ink transition-opacity duration-200',
+                    collapsed ? 'opacity-100' : 'opacity-0',
+                  )}
+                >
+                  {site.title}
+                </p>
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    'self-center transition-opacity duration-200',
+                    collapsed ? 'opacity-0' : 'opacity-100',
+                  )}
+                >
+                  <StatsBar
+                    fetchedAt={data?.fetchedAt ?? null}
+                    fetching={data?.fetching ?? false}
+                    stats={data?.stats ?? EMPTY_STATS}
+                  />
+                </div>
+              </div>
+
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <div className="hidden md:block">
+                  <Segmented<HomeTab>
+                    label="优惠视图"
+                    value={currentTab}
+                    onChange={handleTabChange}
+                    items={[
+                      { value: 'all', label: '全部' },
+                      { value: 'forYou', label: '猜你喜欢' },
+                      { value: 'favorites', label: '收藏', badge: favoriteCount },
+                    ]}
+                  />
+                </div>
+                <a
+                  href={accountHref}
+                  className="hidden h-9 items-center gap-1.5 rounded-full bg-slate-100 px-3.5 text-sm font-medium text-ink transition-colors hover:bg-slate-200 md:inline-flex"
+                >
+                  <UserRound className="h-4 w-4" aria-hidden="true" />
+                  <span>{currentUserEmail ? '我的账号' : '登录'}</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="pb-3">
+              <SearchField
+                inputRef={searchInputRef}
+                value={searchInput}
+                onChange={setSearchInput}
+                onSubmit={handleHomeSearch}
+                onClear={clearSearch}
+                mode={searchMode}
+                placeholder={
+                  searchMode === 'ai'
+                    ? `AI 搜索：${placeholderTag || '免费云服务器、视频会员、游戏…'}`
+                    : '搜索标题、摘要或来源…'
+                }
+              />
             </div>
           </div>
-
-          <StatsBar
-            fetchedAt={data?.fetchedAt ?? null}
-            fetching={data?.fetching ?? false}
-            stats={data?.stats ?? EMPTY_STATS}
-            announcement={data?.announcement ?? EMPTY_ANNOUNCEMENT}
-          />
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pb-4 pt-5 sm:px-6 sm:pt-6">
-        {loadError && data && (
-          <p className="mb-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-[11px] text-red-700">
-            数据刷新失败，正在自动重试（{loadError}）
-          </p>
-        )}
-
+      <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-4 sm:px-6 sm:pb-16 md:pt-5">
+        <AnnouncementBanner
+          announcement={data?.announcement ?? EMPTY_ANNOUNCEMENT}
+        />
         <FilterBar
-          inputRef={searchInputRef}
-          query={searchInput}
-          onQueryChange={setSearchInput}
-          onSearch={handleHomeSearch}
-          onClearSearch={clearSearch}
-          searching={aiSearching}
-          searchError={searchError}
-          mode={searchMode}
-          placeholderTag={placeholderTag}
           sources={data?.sources ?? []}
           totalActive={data?.stats.activeCount ?? 0}
           selectedSources={selectedSources}
           onToggleSource={toggleSource}
           onClearSources={() => setSelectedSources(new Set())}
-          favoritesOnly={favoritesOnly}
-          favoriteCount={favoriteCount}
-          onToggleFavorites={() => {
-            setFavoritesOnly((value) => !value);
-            setPreferencesOnly(false);
-          }}
           preferencesOnly={preferencesOnly}
-          onTogglePreferences={togglePreferences}
           onEditPreferences={() => setPreferenceDialogOpen(true)}
           hasFilters={hasFilters}
           onClearFilters={clearFilters}
         />
 
+        {loadError && data && (
+          <p
+            role="status"
+            className="mt-4 rounded-xl bg-red-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-red-700"
+          >
+            数据刷新失败，正在自动重试（{loadError}）
+          </p>
+        )}
+
+        {searchError && (
+          <p
+            role="alert"
+            className="mt-4 rounded-xl bg-red-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-red-700"
+          >
+            {searchError}
+          </p>
+        )}
+
         <div className="mt-5 flex items-center justify-between gap-3">
-          <p className="text-xs text-slate-500" aria-live="polite">
+          <p className="text-sm text-slate-500" aria-live="polite">
             共{' '}
-            <span className="font-semibold tabular-nums text-slate-700">
+            <span className="font-semibold tabular-nums text-ink">
               {displayTotal}
             </span>{' '}
             条
@@ -1061,10 +1130,7 @@ export function DealsApp({
               </span>
             )}
             {activeTag && (
-              <span className="text-sky-700">
-                {' '}
-                · 标签「{activeTag}」
-              </span>
+              <span className="text-sky-700"> · 标签「{activeTag}」</span>
             )}
             {preferencesOnly && (
               <span className="text-violet-700"> · 猜你喜欢</span>
@@ -1073,20 +1139,14 @@ export function DealsApp({
               <span> · 已筛选</span>
             )}
           </p>
-          <span className="hidden text-[11px] text-slate-500 sm:inline">
-            {activeTag
-              ? '按标签筛选'
-              : aiQuery
-                ? aiResult?.mode === 'ai'
-                  ? '按 AI 相关度排序'
-                  : '按关键词匹配排序'
-                : '按发布时间从新到旧'}
+          <span className="hidden text-[13px] text-slate-500 sm:inline">
+            {sortHint}
           </span>
         </div>
 
         {activeTag && (
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-sky-100 bg-sky-50 px-3 py-2 text-[11px] leading-relaxed text-sky-800">
-            <Tag className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-sky-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-sky-800">
+            <Tag className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p className="min-w-0 flex-1">
               标签：<span className="font-semibold">{activeTag}</span> ·{' '}
               {displayTotal} 条
@@ -1095,7 +1155,7 @@ export function DealsApp({
             <button
               type="button"
               onClick={() => clearTag()}
-              className="shrink-0 font-medium underline-offset-2 hover:underline"
+              className="shrink-0 rounded-full px-2 font-semibold text-sky-700 hover:underline"
             >
               关闭
             </button>
@@ -1103,8 +1163,8 @@ export function DealsApp({
         )}
 
         {aiQuery && aiResult && (
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] leading-relaxed text-violet-800">
-            <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-violet-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-violet-800">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p className="min-w-0 flex-1">
               <span className="font-semibold">
                 {aiResult.mode === 'ai' ? 'AI 筛选' : '关键词匹配'}
@@ -1115,23 +1175,23 @@ export function DealsApp({
             <button
               type="button"
               onClick={clearSearch}
-              className="shrink-0 font-medium underline-offset-2 hover:underline"
+              className="shrink-0 rounded-full px-2 font-semibold text-violet-700 hover:underline"
             >
               清除
             </button>
           </div>
         )}
 
-        <div className="mt-3">{content}</div>
+        <div className="mt-4">{content}</div>
       </main>
-      </div>
 
-      {splashPhase !== 'hidden' && (
-        <LoadingScreen
-          label={site.label}
-          leaving={splashPhase === 'leaving'}
-        />
-      )}
+      <BottomTabBar
+        tab={currentTab}
+        onTabChange={handleTabChange}
+        favoriteCount={favoriteCount}
+        accountHref={accountHref}
+        accountActive={false}
+      />
 
       <PreferenceDialog
         open={preferenceDialogOpen}
@@ -1147,18 +1207,6 @@ export function DealsApp({
   );
 }
 
-function GithubIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z" />
-    </svg>
-  );
-}
 
 function EmptyState({
   icon,
@@ -1172,16 +1220,42 @@ function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-white/70 px-6 py-14 text-center">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+    <div className="card px-6 py-14 text-center">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 [&>svg]:h-6 [&>svg]:w-6">
         {icon}
       </div>
-      <p className="mt-4 text-sm font-semibold text-ink">{title}</p>
-      <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
+      <p className="mt-5 text-[17px] font-semibold text-ink">{title}</p>
+      <p className="mx-auto mt-1.5 max-w-sm text-[15px] leading-relaxed text-slate-500">
         {description}
       </p>
-      {action && <div className="mt-4 flex justify-center">{action}</div>}
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   );
 }
 
+/** 首屏数据未到时用骨架占位：结构与真实卡片一致，不另做全屏启动画面。 */
+function SkeletonCards() {
+  return (
+    <div aria-hidden="true" className="flex items-start gap-4">
+      {[0, 1].map((column) => (
+        <div
+          key={column}
+          className={column === 1 ? 'hidden min-w-0 flex-1 flex-col gap-4 md:flex' : 'flex min-w-0 flex-1 flex-col gap-4'}
+        >
+          {[0, 1, 2].map((index) => (
+            <div key={index} className="card p-4 sm:p-5">
+              <div className="h-3.5 w-28 animate-pulse rounded-full bg-slate-100" />
+              <div className="mt-3.5 h-4 w-11/12 animate-pulse rounded-full bg-slate-100" />
+              <div className="mt-2 h-4 w-3/4 animate-pulse rounded-full bg-slate-100" />
+              <div className="mt-3.5 h-24 animate-pulse rounded-xl bg-slate-50" />
+              <div className="mt-3.5 flex gap-2">
+                <div className="h-8 w-16 animate-pulse rounded-full bg-slate-100" />
+                <div className="h-8 w-12 animate-pulse rounded-full bg-slate-100" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}

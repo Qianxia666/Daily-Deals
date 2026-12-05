@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { SOURCE_NAMES } from '@/lib/constants';
 import { ensurePublicDigest, isValidDigestDate } from '@/lib/digest';
 import { getSiteSettings } from '@/lib/runtime-settings';
@@ -39,55 +40,57 @@ export default async function DigestDatePage({
   const site = getSiteSettings();
 
   return (
-    <div className="min-h-dvh px-4 py-8 md:py-10">
-      <div className="mx-auto w-full max-w-7xl">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-ink"
-        >
-          ← 返回首页
-        </Link>
+    <div className="min-h-dvh px-4 pb-16 pt-6 sm:px-6 md:pb-20 md:pt-8">
+      <div className="mx-auto w-full max-w-6xl">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/"
+            className="inline-flex h-11 items-center gap-1.5 rounded-full bg-slate-100 px-4 text-[15px] font-medium text-ink transition-colors hover:bg-slate-200"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            首页
+          </Link>
+          <span className="text-[15px] text-slate-500">{site.label}</span>
+        </div>
 
-        <header className="mt-5 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+        <header className="mt-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-gold">
-              {site.label} · DAILY DIGEST
+            <p className="text-[13px] font-semibold uppercase tracking-wide text-gold">
+              {site.label} · 每日汇总
             </p>
-            <h1 className="mt-2.5 text-3xl font-semibold tracking-tight text-ink md:text-4xl">
-              {digest.title}
-            </h1>
+            <h1 className="large-title mt-1">{digest.title}</h1>
           </div>
-          <div className="space-y-0.5 text-xs leading-5 text-slate-500 md:text-right">
+          <div className="text-[13px] leading-6 text-slate-500 sm:text-right">
             {digest.stats.map((line) => (
               <p key={line}>{line}</p>
             ))}
           </div>
         </header>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8">
+        <div className="mt-6 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
           {digest.tags.length > 0 ? (
             <aside className="lg:sticky lg:top-6 lg:self-start">
-              <nav aria-label="今日热词">
+              <nav aria-label="今日热词" className="card p-4">
                 <div className="flex items-baseline justify-between">
-                  <h2 className="text-xs font-semibold tracking-wide text-ink">
+                  <h2 className="text-[13px] font-semibold tracking-wide text-slate-500">
                     今日热词
                   </h2>
-                  <span className="text-[10px] text-slate-400">提及次数</span>
+                  <span className="text-[13px] text-slate-400">提及</span>
                 </div>
-                <ul className="mt-2.5 flex flex-wrap gap-2 lg:mt-3 lg:block lg:divide-y lg:divide-line lg:border-y lg:border-line">
+                <ul className="mt-2 divide-y divide-line">
                   {digest.tags.map((tag, index) => (
                     <li key={tag.tag}>
                       <a
                         href={`#tag-${index + 1}`}
-                        className="group flex items-baseline gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-gold/60 hover:text-ink lg:border-0 lg:bg-transparent lg:px-0 lg:py-2"
+                        className="group flex min-h-11 items-center gap-3 rounded-lg py-1.5 text-[15px] text-ink transition-colors hover:text-gold"
                       >
-                        <span className="font-mono text-[10px] text-gold">
-                          {String(index + 1).padStart(2, '0')}
+                        <span className="w-5 text-[13px] font-medium tabular-nums text-slate-400">
+                          {index + 1}
                         </span>
                         <span className="min-w-0 flex-1 truncate font-medium">
                           {tag.tag}
                         </span>
-                        <span className="font-mono text-[10px] text-slate-400 group-hover:text-gold">
+                        <span className="text-[13px] tabular-nums text-slate-400 group-hover:text-gold">
                           {tag.count}
                         </span>
                       </a>
@@ -105,16 +108,16 @@ export default async function DigestDatePage({
                 <section
                   key={`${group.tag}-${groupIndex}`}
                   id={rank >= 0 ? `tag-${rank + 1}` : undefined}
-                  className="scroll-mt-6 rounded-2xl border border-line bg-white p-4 md:p-5"
+                  className="card scroll-mt-6 p-4 sm:p-5"
                 >
-                  <div className="flex items-baseline gap-2.5 border-b border-line pb-2.5">
-                    <span className="font-mono text-[11px] text-gold">
+                  <div className="flex items-baseline gap-2.5 pb-3">
+                    <span className="text-[13px] font-medium tabular-nums text-gold">
                       {String(groupIndex + 1).padStart(2, '0')}
                     </span>
-                    <h2 className="text-base font-semibold tracking-tight text-ink">
+                    <h2 className="text-[17px] font-semibold tracking-tight text-ink">
                       {group.tag}
                     </h2>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[13px] text-slate-400">
                       {group.count} 条提及
                     </span>
                   </div>
@@ -128,22 +131,16 @@ export default async function DigestDatePage({
                         <li key={item.dealId}>
                           <Link
                             href={`/deal/${item.dealId}`}
-                            className="group flex items-start gap-2.5 py-2.5 transition-colors"
+                            className="group flex items-start gap-3 py-3 transition-colors"
                           >
-                            <span className="mt-0.5 text-[11px] text-slate-300 transition-colors group-hover:text-gold">
-                              →
-                            </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block break-words text-[13.5px] font-medium leading-[1.45] text-ink transition-colors group-hover:text-gold">
+                              <span className="block break-words text-[15px] font-medium leading-[1.45] text-ink transition-colors group-hover:text-gold">
                                 {item.title}
                               </span>
-                              <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-slate-400">
+                              <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500">
                                 <span>{sourceName}</span>
                                 {item.tags.slice(0, 2).map((tag) => (
-                                  <span
-                                    key={tag}
-                                    className="rounded-full bg-slate-50 px-1.5 py-0.5 text-slate-500"
-                                  >
+                                  <span key={tag} className="rounded-full bg-slate-100 px-2 py-0.5">
                                     {tag}
                                   </span>
                                 ))}
@@ -152,6 +149,10 @@ export default async function DigestDatePage({
                                 ) : null}
                               </span>
                             </span>
+                            <ArrowUpRight
+                              className="mt-1 h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-gold"
+                              aria-hidden
+                            />
                           </Link>
                         </li>
                       );
@@ -164,19 +165,10 @@ export default async function DigestDatePage({
         </div>
 
         {digest.groups.length === 0 ? (
-          <div className="mt-6 rounded-2xl border border-line bg-white p-8 text-sm text-slate-500">
+          <div className="card mt-6 p-8 text-[15px] text-slate-500">
             这一天还没有收录优惠，去首页看看最新内容吧。
           </div>
         ) : null}
-
-        <div className="mt-8 border-t border-line pt-5">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-xs font-medium text-white transition-opacity hover:opacity-85"
-          >
-            浏览全部优惠 →
-          </Link>
-        </div>
       </div>
     </div>
   );

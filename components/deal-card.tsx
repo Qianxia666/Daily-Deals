@@ -4,15 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Bookmark,
+  Check,
   ChevronDown,
   Clock3,
-  FileText,
   Sparkles,
 } from 'lucide-react';
 import { formatPublishedAt, getExpiryInfo } from '@/lib/format';
 import type { DealItem } from '@/lib/types';
 import { cn, truncateText } from '@/lib/utils';
-import { Badge } from './ui/badge';
 
 interface DealCardProps {
   item: DealItem;
@@ -44,12 +43,7 @@ function Highlighted({ text, query }: { text: string; query?: string }) {
     <>
       {text.split(pattern).map((part, index) =>
         matched.has(part.toLowerCase()) ? (
-          <mark
-            key={`${part}-${index}`}
-            className="rounded-sm bg-amber-100 px-0.5 text-ink"
-          >
-            {part}
-          </mark>
+          <mark key={`${part}-${index}`}>{part}</mark>
         ) : (
           part
         ),
@@ -73,7 +67,6 @@ export function DealCard({
   const [bodyClamped, setBodyClamped] = useState(false);
   const bodyRef = useRef<HTMLParagraphElement>(null);
   const hasBody = Boolean(item.description);
-  // 原文块底部的折角按钮会向下溢出，页脚需要留出空间。
   const bodyToggle = !hasAi && hasBody && bodyClamped;
 
   // 折叠高度小于内容高度时才需要「展开全文」。等一帧再量，避免样式未生效时误判。
@@ -100,12 +93,12 @@ export function DealCard({
   const originalContent = (
     <div className="space-y-1.5">
       {titleChanged && (
-        <p className="break-words text-[12px] leading-relaxed text-slate-500">
+        <p className="break-words text-[13px] leading-relaxed text-slate-500">
           原标题：{item.title}
         </p>
       )}
       {item.description && (
-        <p className="whitespace-pre-line break-words text-[12px] leading-relaxed text-slate-500">
+        <p className="whitespace-pre-line break-words text-[13px] leading-relaxed text-slate-500">
           {item.description}
         </p>
       )}
@@ -115,55 +108,74 @@ export function DealCard({
   return (
     <article
       aria-labelledby={`deal-title-${item.id}`}
-      className="rounded-2xl border border-line bg-white p-4 shadow-sm transition-colors duration-200 hover:border-slate-300"
+      className="card p-4 transition-shadow duration-300 sm:p-5"
     >
-      <div className="flex items-start justify-between gap-2">
-        <a
-          id={`deal-title-${item.id}`}
-          href={item.link}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="min-w-0 flex-1 break-words cursor-pointer text-[15px] font-semibold leading-snug tracking-tight text-ink underline-offset-4 hover:underline"
-        >
-          <Highlighted text={displayTitle} query={highlight} />
-        </a>
-        {publishedAt && (
-          <span className="shrink-0 whitespace-nowrap pt-0.5 text-[11px] leading-5 text-slate-400">
-            {publishedAt}
+      <div className="flex items-center justify-between gap-3">
+        <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-slate-500">
+          <span className="truncate font-medium text-slate-600">
+            {item.sourceName}
           </span>
-        )}
+          {publishedAt && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="shrink-0 tabular-nums">{publishedAt}</span>
+            </>
+          )}
+        </p>
+        <button
+          type="button"
+          aria-label={
+            item.favorite ? `取消收藏：${shortTitle}` : `收藏：${shortTitle}`
+          }
+          aria-pressed={item.favorite}
+          onClick={onToggleFavorite}
+          className="-mr-2.5 -mt-1.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-slate-100 sm:-mr-2 sm:-mt-1 sm:h-8 sm:w-8"
+        >
+          <Bookmark
+            className={cn('h-[18px] w-[18px]', item.favorite && 'fill-gold text-gold')}
+            aria-hidden="true"
+          />
+        </button>
       </div>
 
+      <a
+        id={`deal-title-${item.id}`}
+        href={item.link}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group mt-1.5 block break-words text-[17px] font-semibold leading-snug text-ink underline-offset-4 decoration-slate-300 hover:underline"
+      >
+        <Highlighted text={displayTitle} query={highlight} />
+        <ArrowUpRight
+          className="ml-0.5 inline-block h-4 w-4 text-slate-400 transition-colors group-hover:text-ink"
+          aria-hidden="true"
+        />
+      </a>
+
       {hasAi ? (
-        <div className="relative mt-2.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3 pb-5 pt-2.5 md:pb-4 md:pt-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            AI 摘要
-          </div>
-          <p className="mt-1 text-[13px] leading-relaxed text-slate-700">
+        <div className="relative mt-2.5 border-l-2 border-violet-200 pl-3 dark:border-violet-500/40">
+          <p className="text-[15px] leading-relaxed text-slate-700">
+            <Sparkles
+              className="mr-1 inline-block h-3.5 w-3.5 align-[-2px] text-violet-500"
+              aria-label="AI 摘要"
+            />
             <Highlighted text={item.aiSummary ?? ''} query={highlight} />
           </p>
-
-          {hasOriginal && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-px left-1/2 h-px w-9 -translate-x-1/2 bg-white"
-            />
-          )}
 
           {hasOriginal && (
             <details className="group">
               <summary
                 aria-label="查看原文"
                 title="查看原文"
-                className="absolute -bottom-3.5 left-1/2 flex h-7 w-9 -translate-x-1/2 cursor-pointer list-none items-center justify-center text-slate-300 transition-colors hover:text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 [&::-webkit-details-marker]:hidden"
+                className="-ml-3.5 flex min-h-8 cursor-pointer list-none items-center gap-0.5 rounded-full px-1 text-[13px] font-medium text-slate-500 transition-colors hover:text-ink [&::-webkit-details-marker]:hidden"
               >
+                查看原文
                 <ChevronDown
-                  className="h-4 w-4 transition-transform duration-200 group-open:rotate-180"
+                  className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180"
                   aria-hidden="true"
                 />
               </summary>
-              <div className="mt-2.5 border-t border-slate-200 pt-2">
+              <div className="mt-2 border-t border-line pt-2">
                 {originalContent}
               </div>
             </details>
@@ -171,48 +183,33 @@ export function DealCard({
         </div>
       ) : (
         hasBody && (
-          <div
-            className={cn(
-              'relative mt-2.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3 pt-2.5',
-              bodyClamped ? 'pb-6' : 'pb-2.5',
-            )}
-          >
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-              文章原文
-            </div>
+          <div className="relative mt-2.5">
             <p
               ref={bodyRef}
               className={cn(
-                'mt-1 whitespace-pre-line break-words text-[13px] leading-relaxed text-slate-700',
+                'whitespace-pre-line break-words text-[15px] leading-relaxed text-slate-700',
                 !bodyOpen && 'line-clamp-3',
               )}
             >
               <Highlighted text={item.description ?? ''} query={highlight} />
             </p>
             {bodyClamped && (
-              <>
-                <span
+              <button
+                type="button"
+                aria-label={bodyOpen ? '收起原文' : '展开原文'}
+                aria-expanded={bodyOpen}
+                onClick={() => setBodyOpen((open) => !open)}
+                className="-ml-2 flex min-h-8 cursor-pointer items-center gap-0.5 rounded-full px-2 text-[13px] font-medium text-slate-500 transition-colors hover:text-ink"
+              >
+                {bodyOpen ? '收起' : '展开全文'}
+                <ChevronDown
+                  className={cn(
+                    'h-3.5 w-3.5 transition-transform duration-200',
+                    bodyOpen && 'rotate-180',
+                  )}
                   aria-hidden="true"
-                  className="pointer-events-none absolute -bottom-px left-1/2 h-px w-9 -translate-x-1/2 bg-white"
                 />
-                <button
-                  type="button"
-                  aria-label={bodyOpen ? '收起原文' : '展开原文'}
-                  title={bodyOpen ? '收起原文' : '展开原文'}
-                  aria-expanded={bodyOpen}
-                  onClick={() => setBodyOpen((open) => !open)}
-                  className="absolute -bottom-3.5 left-1/2 flex h-7 w-9 -translate-x-1/2 cursor-pointer items-center justify-center text-slate-300 transition-colors hover:text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
-                >
-                  <ChevronDown
-                    className={cn(
-                      'h-4 w-4 transition-transform duration-200',
-                      bodyOpen && 'rotate-180',
-                    )}
-                    aria-hidden="true"
-                  />
-                </button>
-              </>
+              </button>
             )}
           </div>
         )
@@ -221,11 +218,9 @@ export function DealCard({
       <div
         className={cn(
           'flex flex-wrap items-center gap-1.5',
-          hasAi && hasOriginal ? 'mt-5' : bodyToggle ? 'mt-5' : 'mt-3',
+          hasAi ? 'mt-1.5' : bodyToggle ? 'mt-3' : 'mt-2',
         )}
       >
-        <Badge variant="outline">{item.sourceName}</Badge>
-
         {item.tags
           .filter((tag) => tag !== item.sourceName)
           .slice(0, 3)
@@ -240,16 +235,16 @@ export function DealCard({
                   event.stopPropagation();
                   onTagClick(tag);
                 }}
-                className="inline-flex cursor-pointer items-center rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium leading-5 text-sky-800 transition-colors hover:border-sky-300 hover:bg-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
+                className="inline-flex min-h-8 cursor-pointer items-center rounded-full bg-slate-100 px-3 text-[13px] font-medium leading-5 text-slate-600 transition-colors hover:bg-slate-200 hover:text-ink"
               >
-                #{tag}
+                {tag}
               </button>
             ) : (
               <span
                 key={tag}
-                className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium leading-5 text-sky-800"
+                className="inline-flex items-center rounded-full bg-slate-100 px-3 text-[13px] font-medium leading-5 text-slate-600"
               >
-                #{tag}
+                {tag}
               </span>
             ),
           )}
@@ -257,50 +252,27 @@ export function DealCard({
         {expiry && !expiry.expired && (
           <span
             className={cn(
-              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-5',
+              'ticket ml-auto inline-flex items-center gap-2 rounded-full py-1 pl-3 pr-3 text-xs font-medium tabular-nums',
               expiry.urgent
-                ? 'border-red-200 bg-red-50 text-red-700'
-                : 'border-amber-200 bg-amber-50 text-amber-800',
+                ? 'bg-red-50 text-red-600'
+                : 'bg-amber-50 text-amber-600',
             )}
           >
-            {expiry.urgent && (
-              <Clock3 className="h-3 w-3" aria-hidden="true" />
+            {expiry.urgent ? (
+              <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
             )}
+            <span
+              aria-hidden="true"
+              className={cn(
+                'h-3 w-px border-l border-dashed',
+                expiry.urgent ? 'border-red-200' : 'border-amber-300',
+              )}
+            />
             {expiry.text}
           </span>
         )}
-      </div>
-
-      <div className="mt-4 flex items-center gap-2 md:mt-3">
-        <a
-          href={item.link}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-medium text-white transition-colors duration-200 hover:bg-slate-800 md:h-9 md:text-[13px]"
-        >
-          查看
-          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-        </a>
-        <button
-          type="button"
-          aria-label={
-            item.favorite ? `取消收藏：${shortTitle}` : `收藏：${shortTitle}`
-          }
-          aria-pressed={item.favorite}
-          onClick={onToggleFavorite}
-          className={cn(
-            'inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors duration-200 disabled:opacity-60 md:h-9 md:px-3 md:text-[13px]',
-            item.favorite
-              ? 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100'
-              : 'border-line bg-white text-slate-700 hover:bg-slate-50',
-          )}
-        >
-          <Bookmark
-            className={cn('h-4 w-4', item.favorite && 'fill-current')}
-            aria-hidden="true"
-          />
-          {item.favorite ? '已收藏' : '收藏'}
-        </button>
       </div>
     </article>
   );

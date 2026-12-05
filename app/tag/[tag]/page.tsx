@@ -77,80 +77,82 @@ export default async function TagPage({
   const pageCount = Math.ceil(total / PAGE_SIZE);
 
   return (
-    <div className="min-h-dvh px-4 py-8 md:py-10">
+    <div className="min-h-dvh px-4 py-6 md:py-10">
       <div className="mx-auto w-full max-w-4xl">
-        <nav className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
-          <Link href="/" className="transition-colors hover:text-ink">
+        <nav className="flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500">
+          <Link
+            href="/"
+            className="rounded-full px-2 py-1 transition-colors hover:bg-slate-100 hover:text-ink"
+          >
             首页
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
           <span>分类</span>
-          <span>/</span>
-          <span className="text-slate-500">{tag}</span>
+          <span aria-hidden="true">/</span>
+          <span className="text-slate-600">{tag}</span>
         </nav>
 
-        <header className="mt-4 border-b border-line pb-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-gold">
-            {site.label} · TAG
-          </p>
-          <h1 className="mt-3 break-words text-3xl font-semibold leading-[1.2] tracking-tight text-ink md:text-4xl">
+        <header className="mt-4">
+          <h1 className="large-title break-words text-ink md:text-[2.25rem]">
             {tag}优惠
           </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            共 {total} 条，按发布时间倒序，数据来自真实来源
-            {page > 1 ? `（第 ${page} 页）` : ''}。
+          <p className="mt-2 text-[15px] leading-relaxed text-slate-500">
+            共 {total} 条，按发布时间倒序
+            {page > 1 ? `，第 ${page} 页` : ''}。
           </p>
         </header>
 
-        <ul className="mt-5 space-y-3">
+        <ul className="mt-6 space-y-3">
           {items.map((deal) => (
-            <li
-              key={deal.id}
-              className="rounded-2xl border border-line bg-white px-5 py-4"
-            >
+            <li key={deal.id} className="card px-5 py-4 transition-shadow hover:shadow-md">
               <Link
                 href={`/deal/${deal.id}`}
-                className="text-base font-medium leading-7 text-ink transition-colors hover:text-gold"
+                className="text-[17px] font-semibold leading-7 text-ink underline-offset-4 decoration-slate-300 hover:underline"
               >
                 {deal.title}
               </Link>
               {deal.summary ? (
-                <p className="mt-1.5 line-clamp-2 text-sm leading-6 text-slate-500">
+                <p className="mt-1.5 line-clamp-2 text-[15px] leading-6 text-slate-500">
                   {deal.summary}
                 </p>
               ) : null}
-              <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
-                <span>
+              <p className="mt-2.5 flex flex-wrap items-center gap-2 text-[13px] text-slate-500">
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-600">
                   {SOURCE_NAMES[deal.source as keyof typeof SOURCE_NAMES] ??
                     deal.source}
                 </span>
                 {deal.publishedAt ? (
-                  <span>{formatDate(deal.publishedAt)}</span>
+                  <span className="tabular-nums">
+                    {formatDate(deal.publishedAt)}
+                  </span>
                 ) : null}
-              </div>
+              </p>
             </li>
           ))}
         </ul>
 
         {pageCount > 1 ? (
-          <nav className="mt-6 flex items-center justify-between text-sm">
+          <nav
+            aria-label="分页"
+            className="mt-6 flex items-center justify-between text-sm"
+          >
             {page > 1 ? (
               <Link
                 href={`/tag/${encodeURIComponent(tag)}${page > 2 ? `?page=${page - 1}` : ''}`}
-                className="text-slate-500 transition-colors hover:text-ink"
+                className="rounded-full bg-slate-100 px-4 py-2 font-medium text-ink transition-colors hover:bg-slate-200"
               >
                 ← 上一页
               </Link>
             ) : (
               <span />
             )}
-            <span className="text-xs text-slate-400">
+            <span className="text-[13px] tabular-nums text-slate-500">
               {page} / {pageCount}
             </span>
             {page < pageCount ? (
               <Link
                 href={`/tag/${encodeURIComponent(tag)}?page=${page + 1}`}
-                className="text-slate-500 transition-colors hover:text-ink"
+                className="rounded-full bg-slate-100 px-4 py-2 font-medium text-ink transition-colors hover:bg-slate-200"
               >
                 下一页 →
               </Link>
@@ -161,19 +163,19 @@ export default async function TagPage({
         ) : null}
 
         {relatedTags.length > 0 ? (
-          <section className="mt-10 border-t border-line pt-5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-gold">
-              其他分类
-            </p>
+          <section className="mt-10 border-t border-line pt-6">
+            <h2 className="text-[22px] font-bold text-ink">其他分类</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {relatedTags.map((item) => (
                 <Link
                   key={item.tag}
                   href={`/tag/${encodeURIComponent(item.tag)}`}
-                  className="rounded-full border border-line bg-white px-3 py-1.5 text-xs text-slate-600 transition-colors hover:text-ink"
+                  className="rounded-full bg-slate-100 px-3.5 py-1.5 text-sm text-slate-600 transition-colors hover:bg-slate-200 hover:text-ink"
                 >
                   {item.tag}
-                  <span className="ml-1 text-slate-300">{item.count}</span>
+                  <span className="ml-1.5 text-slate-400 tabular-nums">
+                    {item.count}
+                  </span>
                 </Link>
               ))}
             </div>

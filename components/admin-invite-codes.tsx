@@ -187,14 +187,14 @@ export function AdminInviteCodes() {
       }
       description="可随时生成多个同时有效的邀请码，并单独控制有效期与使用次数。开启「注册必须使用邀请码」后生效。"
       actions={
-        <span className="text-[11px] text-slate-400">
+        <span className="text-[12px] text-slate-400">
           共 {codes.length} 个
         </span>
       }
       defaultOpen={false}
     >
       <div className="mt-3 grid gap-2 sm:grid-cols-5">
-        <label className="text-[11px] text-slate-500">
+        <label className="text-[12px] text-slate-500">
           数量
           <Input
             type="number"
@@ -208,7 +208,7 @@ export function AdminInviteCodes() {
             disabled={Boolean(form.code.trim())}
           />
         </label>
-        <label className="text-[11px] text-slate-500">
+        <label className="text-[12px] text-slate-500">
           每码可用次数（0 不限）
           <Input
             type="number"
@@ -224,7 +224,7 @@ export function AdminInviteCodes() {
             className="mt-1 h-10"
           />
         </label>
-        <label className="text-[11px] text-slate-500">
+        <label className="text-[12px] text-slate-500">
           有效期天数（0 永久）
           <Input
             type="number"
@@ -240,7 +240,7 @@ export function AdminInviteCodes() {
             className="mt-1 h-10"
           />
         </label>
-        <label className="text-[11px] text-slate-500">
+        <label className="text-[12px] text-slate-500">
           自定义码（可选）
           <Input
             value={form.code}
@@ -273,7 +273,7 @@ export function AdminInviteCodes() {
       {message && (
         <p
           className={cn(
-            'mt-3 rounded-lg px-3 py-2 text-[11px]',
+            'mt-3 rounded-lg px-3 py-2 text-[12px]',
             message.type === 'ok'
               ? 'bg-emerald-50 text-emerald-700'
               : 'bg-red-50 text-red-700',
@@ -316,7 +316,7 @@ export function AdminInviteCodes() {
                       {status.label}
                     </span>
                   </div>
-                  <p className="mt-1 text-[10px] text-slate-400">
+                  <p className="mt-1 text-[12px] text-slate-400">
                     已用 {code.usedCount}/
                     {code.maxUses > 0 ? code.maxUses : '不限'} · 有效期{' '}
                     {formatDate(code.expiresAt)} · 创建{' '}

@@ -1,6 +1,6 @@
 'use client';
 
-import { LoaderCircle, Lock, Mail, Sparkles } from 'lucide-react';
+import { ArrowLeft, LoaderCircle, Lock, Mail } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import type { SiteSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -68,39 +68,39 @@ export function AuthForm({
   };
 
   return (
-    <div className="relative isolate flex min-h-dvh items-center justify-center overflow-hidden px-4 py-12">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-        <div className="tech-aurora absolute inset-0" />
-        <div className="tech-grid absolute inset-0" />
-      </div>
-
+    <div className="flex min-h-dvh items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm">
         <a
           href="/"
-          className="mb-6 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-ink"
+          className="mb-5 -ml-3 inline-flex h-11 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-medium text-ink transition-colors hover:bg-slate-100"
         >
-          ← 返回首页
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          首页
         </a>
 
-        <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
-          <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-gold">
-            {site.label}
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">
+        <div className="card p-6 sm:p-8">
+          <p className="text-[13px] font-semibold text-gold">{site.label}</p>
+          <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight text-ink">
             {mode === 'login' ? '登录账号' : '创建账号'}
           </h1>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500">
+          <p className="mt-1.5 text-[15px] leading-relaxed text-slate-500">
             登录后可解锁 AI 搜索，并设置关键词订阅推送。
           </p>
 
-          <div className="mt-5 flex rounded-xl bg-slate-100 p-1 text-xs font-medium">
+          <div
+            role="tablist"
+            aria-label="登录或注册"
+            className="mt-5 flex rounded-lg bg-slate-100 p-0.5 text-sm font-medium"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
               onClick={() => switchMode('login')}
               className={cn(
-                'flex-1 cursor-pointer rounded-lg py-2 transition-colors',
+                'h-8 flex-1 cursor-pointer rounded-md transition-all',
                 mode === 'login'
-                  ? 'bg-white text-ink shadow-sm'
+                  ? 'bg-white text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_0.5px_rgb(0_0_0/0.04)]'
                   : 'text-slate-500 hover:text-ink',
               )}
             >
@@ -108,12 +108,14 @@ export function AuthForm({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'register'}
               disabled={!registrationOpen}
               onClick={() => switchMode('register')}
               className={cn(
-                'flex-1 cursor-pointer rounded-lg py-2 transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                'h-8 flex-1 cursor-pointer rounded-md transition-all disabled:cursor-not-allowed disabled:opacity-40',
                 mode === 'register'
-                  ? 'bg-white text-ink shadow-sm'
+                  ? 'bg-white text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_0.5px_rgb(0_0_0/0.04)]'
                   : 'text-slate-500 hover:text-ink',
               )}
             >
@@ -122,17 +124,17 @@ export function AuthForm({
           </div>
 
           {!registrationOpen && (
-            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+            <p className="mt-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-800">
               管理员已关闭自助注册，请使用已有账号登录。
             </p>
           )}
 
-          <form onSubmit={submit} className="mt-4 space-y-3">
-            <label className="block text-[11px] text-slate-500">
+          <form onSubmit={submit} className="mt-5 space-y-4">
+            <label className="block text-[13px] font-medium text-slate-600">
               邮箱
-              <div className="relative mt-1">
+              <div className="relative mt-1.5">
                 <Mail
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                   aria-hidden="true"
                 />
                 <Input
@@ -147,11 +149,11 @@ export function AuthForm({
               </div>
             </label>
 
-            <label className="block text-[11px] text-slate-500">
+            <label className="block text-[13px] font-medium text-slate-600">
               密码
-              <div className="relative mt-1">
+              <div className="relative mt-1.5">
                 <Lock
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                   aria-hidden="true"
                 />
                 <Input
@@ -171,20 +173,20 @@ export function AuthForm({
             </label>
 
             {mode === 'register' && inviteRequired && (
-              <label className="block text-[11px] text-slate-500">
+              <label className="block text-[13px] font-medium text-slate-600">
                 邀请码
                 <Input
                   value={invite}
                   onChange={(event) => setInvite(event.target.value)}
                   placeholder="请输入管理员提供的邀请码"
-                  className="mt-1"
+                  className="mt-1.5"
                 />
               </label>
             )}
 
             {error && (
               <p
-                className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-[11px] text-red-700"
+                className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-red-700"
                 role="alert"
               >
                 {error}
@@ -192,13 +194,11 @@ export function AuthForm({
             )}
 
             <Button type="submit" disabled={busy} className="w-full">
-              {busy ? (
+              {busy && (
                 <LoaderCircle
                   className="h-4 w-4 animate-spin"
                   aria-hidden="true"
                 />
-              ) : (
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
               )}
               {busy
                 ? '处理中'
@@ -208,7 +208,7 @@ export function AuthForm({
             </Button>
           </form>
 
-          <p className="mt-4 text-[10px] leading-relaxed text-slate-400">
+          <p className="mt-4 text-[13px] leading-relaxed text-slate-500">
             不提供邮箱验证与密码找回，请牢记密码。登录状态保持 30 天。
           </p>
         </div>

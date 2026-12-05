@@ -20,6 +20,10 @@ interface PreferenceDialogProps {
   onCancel: () => void;
 }
 
+/**
+ * 兴趣偏好选择：移动端是从底部升起的 sheet（带抓手），桌面端是居中的面板。
+ * 背景、底部安全区与圆角都按 iOS sheet 处理。
+ */
 export function PreferenceDialog({
   open,
   options,
@@ -78,7 +82,7 @@ export function PreferenceDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-scrim/60 sm:items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCancel();
       }}
@@ -87,21 +91,27 @@ export function PreferenceDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="preference-title"
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-line bg-white shadow-2xl sm:max-h-[80dvh] sm:rounded-2xl"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-sheet bg-white shadow-[var(--shadow-sheet)] sm:max-h-[80dvh] sm:rounded-[24px]"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-line px-4 pb-3 pt-4 sm:px-5">
+        {/* 抓手：告诉用户这是可以下拉关闭的 sheet。 */}
+        <div className="flex justify-center pt-2 sm:hidden" aria-hidden="true">
+          <span className="h-1.5 w-9 rounded-full bg-slate-300" />
+        </div>
+
+        <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-3 sm:pt-5">
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-gold">
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
-              For you
+            <p className="flex items-center gap-1.5 text-[13px] font-semibold text-violet-700">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              猜你喜欢
             </p>
             <h2
               id="preference-title"
-              className="mt-1 text-base font-semibold text-ink sm:text-lg"
+              className="mt-1 text-xl font-bold text-ink"
             >
-              选择你感兴趣的品类
+              选择感兴趣的品类
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-500">
+            <p className="mt-1 text-[15px] leading-relaxed text-slate-500">
               最多选 {MAX_SELECTION} 个，之后可以在「猜你喜欢」里随时调整。
             </p>
           </div>
@@ -109,16 +119,16 @@ export function PreferenceDialog({
             type="button"
             aria-label="关闭"
             onClick={onCancel}
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-ink"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-ink"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="px-4 pt-3 sm:px-5">
+        <div className="px-5 pt-1">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
             />
             <input
@@ -127,18 +137,18 @@ export function PreferenceDialog({
               onChange={(event) => setQuery(event.target.value)}
               placeholder="搜索品类，如：日用、零食"
               aria-label="搜索品类"
-              className="h-10 w-full rounded-xl border border-line bg-white pl-9 pr-3 text-sm text-ink outline-none transition-colors placeholder:text-slate-400 focus:border-gold/70"
+              className="field h-11 w-full pl-10 pr-4 text-[16px] text-ink transition-colors placeholder:text-slate-400 hover:bg-slate-100 focus:bg-slate-100 md:text-[15px]"
             />
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {filtered.length === 0 ? (
-            <p className="py-10 text-center text-xs text-slate-500">
+            <p className="py-10 text-center text-[15px] text-slate-500">
               没有匹配的品类，换个关键词试试。
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {filtered.map((option) => {
                 const active = selected.includes(option.tag);
                 return (
@@ -148,16 +158,16 @@ export function PreferenceDialog({
                     aria-pressed={active}
                     onClick={() => toggle(option.tag)}
                     className={cn(
-                      'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 text-left text-xs font-medium transition-colors duration-200',
+                      'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 text-left text-sm font-medium transition-colors duration-200',
                       active
-                        ? 'border-ink bg-ink text-white'
-                        : 'border-line bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50',
+                        ? 'bg-ink text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-ink',
                     )}
                   >
                     <span className="truncate">{option.tag}</span>
                     <span
                       className={cn(
-                        'shrink-0 tabular-nums text-[10px]',
+                        'shrink-0 text-[13px] tabular-nums',
                         active ? 'text-white/70' : 'text-slate-400',
                       )}
                     >
@@ -170,17 +180,19 @@ export function PreferenceDialog({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 sm:px-5">
-          <p className="text-[11px] text-slate-500">
+        <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3">
+          <p className="text-sm text-slate-500">
             已选{' '}
-            <span className="font-semibold tabular-nums text-slate-700">
+            <span className="font-semibold tabular-nums text-ink">
               {selected.length}
             </span>
             /{MAX_SELECTION}
-            {limitHit && <span className="ml-1 text-amber-700">已达上限</span>}
+            {limitHit && (
+              <span className="ml-1.5 text-amber-700">已达上限</span>
+            )}
           </p>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={onCancel}>
+          <div className="flex items-center gap-2.5">
+            <Button variant="plain" size="sm" onClick={onCancel}>
               跳过
             </Button>
             <Button

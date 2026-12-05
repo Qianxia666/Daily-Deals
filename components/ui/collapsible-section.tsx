@@ -55,17 +55,12 @@ export function CollapsibleSection({
   };
 
   return (
-    <section
-      className={cn(
-        'rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5',
-        className,
-      )}
-    >
+    <section className={cn('card p-4 sm:p-5', className)}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-ink">{title}</h2>
+          <h2 className="text-base font-semibold text-ink">{title}</h2>
           {description ? (
-            <div className="mt-1 text-[11px] leading-relaxed text-slate-500">
+            <div className="mt-1 text-[13px] leading-relaxed text-slate-500">
               {description}
             </div>
           ) : null}
@@ -77,7 +72,7 @@ export function CollapsibleSection({
             onClick={toggle}
             aria-expanded={open}
             aria-label={open ? '折叠' : '展开'}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-line bg-white text-slate-500 transition-colors hover:bg-slate-50"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-ink"
           >
             <ChevronDown
               className={cn(

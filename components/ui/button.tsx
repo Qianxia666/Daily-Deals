@@ -2,20 +2,27 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
-const buttonVariants = cva(
-  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-colors duration-200 disabled:pointer-events-none disabled:opacity-50',
+/*
+ * 按钮沿用 iOS 的四种样式：prominent（实心）、tinted（浅底）、bordered、plain。
+ * 实心只用单色 label，品牌色留给状态与内容层。
+ */
+export const buttonVariants = cva(
+  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-[background-color,opacity,transform] duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40',
   {
     variants: {
       variant: {
-        default: 'bg-ink text-white hover:bg-slate-800',
-        outline: 'border border-line bg-white text-ink hover:bg-slate-50',
-        ghost: 'text-slate-600 hover:bg-slate-100 hover:text-ink',
+        default: 'bg-ink text-white hover:opacity-90',
+        outline:
+          'border border-slate-300 bg-transparent text-ink hover:bg-slate-100',
+        ghost: 'bg-slate-100 text-ink hover:bg-slate-200',
         secondary: 'bg-slate-100 text-ink hover:bg-slate-200',
+        plain: 'text-ink hover:bg-slate-100',
       },
       size: {
-        default: 'h-11 px-4',
-        sm: 'h-9 rounded-lg px-3',
+        default: 'h-11 px-5 text-[15px]',
+        sm: 'h-9 px-3.5 text-sm',
         icon: 'h-11 w-11',
+        'icon-sm': 'h-9 w-9',
       },
     },
     defaultVariants: {
