@@ -29,3 +29,6 @@ skills-lock.json
 *.log
 .DS_Store
 .tmp/
+
+# 本机部署覆盖（网络/资源限制，因机而异，不入库）
+docker-compose.override.yml
