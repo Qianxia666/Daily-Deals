@@ -1,8 +1,9 @@
 services:
   app:
     # 镜像由 GitHub Actions 自动构建并推送到 GHCR（见 .github/workflows/docker-publish.yml），
-    # 服务器只拉取不编译；本地特有的资源限制/网络放在 docker-compose.override.yml。
-    image: ghcr.io/qianxia666/daily-deals:latest
+    # 服务器只拉取不编译；回滚时用 IMAGE_TAG=sha-xxxxxxx 覆盖标签。
+    # 本地特有的资源限制/网络放在 docker-compose.override.yml。
+    image: ghcr.io/qianxia666/daily-deals:${IMAGE_TAG:-latest}
     pull_policy: always
     container_name: daily-deals
     restart: unless-stopped
