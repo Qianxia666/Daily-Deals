@@ -65,7 +65,7 @@
   --blue-t-tint: #e8eefb;
   --blue-t-line: #c2d4f7;
 
-  --glass-fill: rgb(255 255 255 / 0.88);
+  --glass-fill: rgb(255 255 255 / 0.94);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -16px rgb(0 0 0 / 0.12);
   --shadow-sheet: 0 24px 64px -16px rgb(0 0 0 / 0.3);
 }
@@ -127,7 +127,7 @@
     --blue-t-tint: rgb(59 130 246 / 0.16);
     --blue-t-line: rgb(96 165 250 / 0.32);
 
-    --glass-fill: rgb(10 10 14 / 0.86);
+    --glass-fill: rgb(10 10 14 / 0.92);
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -16px rgb(0 0 0 / 0.5);
     --shadow-sheet: 0 24px 64px -16px rgb(0 0 0 / 0.7);
   }
@@ -270,24 +270,20 @@
     background-color: var(--glass-fill);
     -webkit-backdrop-filter: saturate(180%) blur(20px);
     backdrop-filter: saturate(180%) blur(20px);
+    /* 透底时也给内容一条发丝线边界，避免文字与顶栏糊在一起。 */
+    box-shadow: inset 0 -1px 0 var(--separator);
   }
 
   /* 滚动边缘效果：内容在与玻璃相接处渐隐并模糊，而不是硬碰硬。 */
   .scroll-edge {
     position: relative;
   }
+  /*
+   * 顶栏有了 0.94 的实底和发丝线，不需要再往下多铺一条渐变带：
+   * 那条带只会把卡片正文糊成半透明残影，滚动时看着像文字漏出来。
+   */
   .scroll-edge::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -12px;
-    height: 12px;
-    pointer-events: none;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-    -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
-    mask-image: linear-gradient(to bottom, #000, transparent);
+    content: none;
   }
 
   .hairline {

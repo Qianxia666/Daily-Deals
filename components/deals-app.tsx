@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Bookmark,
   Inbox,
   LoaderCircle,
   SearchX,
@@ -28,10 +27,9 @@ import { useDealSearch, PENDING_SEARCH_KEY } from '@/lib/use-deal-search';
 import { DealMasonry } from './deal-masonry';
 import { FilterBar } from './filter-bar';
 import { PreferenceDialog, type PreferenceOption } from './preference-dialog';
-import { BottomTabBar, type HomeTab } from './bottom-tab-bar';
 import { AnnouncementBanner, StatsBar } from './stats-bar';
 import { Button } from './ui/button';
-import { SearchField, Segmented } from './ui/search-field';
+import { SearchField } from './ui/search-field';
 import type { SearchMode } from '@/lib/use-deal-search';
 import { useLocalDealStates } from './use-local-deal-states';
 import { cn } from '@/lib/utils';
@@ -75,8 +73,6 @@ export function DealsApp({
   const {
     statesRef: localStatesRef,
     ready: localStatesReady,
-    setFavorite,
-    favoriteIds,
   } = useLocalDealStates();
   const {
     result: aiResult,
@@ -91,10 +87,14 @@ export function DealsApp({
   const [selectedSources, setSelectedSources] = useState<Set<SourceId>>(
     new Set(),
   );
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [preferenceTags, setPreferenceTags] = useState<string[]>([]);
   const [preferencesOnly, setPreferencesOnly] = useState(false);
   const [preferenceDialogOpen, setPreferenceDialogOpen] = useState(false);
+  // 打开面板时现取一次后台词表，后台改了品类不用重启、也不用刷新首页。
+  const [liveTagOptions, setLiveTagOptions] = useState<PreferenceOption[] | null>(
+    null,
+  );
+  const availableTagOptions = liveTagOptions ?? tagOptions;
   // 大标题随滚动收起：顶栏用负 top 粘住，标题自然滑出视口，不产生跳动。
   const [largeTitleHeight, setLargeTitleHeight] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
@@ -213,16 +213,11 @@ export function DealsApp({
             );
           }
 
-          if (typeof record.favoritesOnly === 'boolean') {
-            setFavoritesOnly(record.favoritesOnly);
-          }
-
           if (
             record.preferencesOnly === true &&
             restoredTags.length > 0
           ) {
             setPreferencesOnly(true);
-            setFavoritesOnly(false);
           }
         }
       }
@@ -234,6 +229,31 @@ export function DealsApp({
   }, []);
 
   useEffect(() => {
+    if (!preferenceDialogOpen) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch('/api/preferences/options', {
+          cache: 'no-store',
+        });
+        if (!response.ok) return;
+        const payload = (await response.json()) as {
+          options?: PreferenceOption[];
+        };
+        if (cancelled || !Array.isArray(payload.options)) return;
+        setLiveTagOptions(payload.options);
+      } catch {
+        // 取不到就继续用服务端渲染时下发的列表。
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [preferenceDialogOpen]);
+
+  useEffect(() => {
     if (!filtersReady) return;
 
     try {
@@ -241,14 +261,13 @@ export function DealsApp({
         FILTERS_KEY,
         JSON.stringify({
           sources: [...selectedSources],
-          favoritesOnly,
           preferencesOnly,
         }),
       );
     } catch {
       // 浏览器禁用存储时静默降级为仅当前页面生效。
     }
-  }, [filtersReady, selectedSources, favoritesOnly, preferencesOnly]);
+  }, [filtersReady, selectedSources, preferencesOnly]);
 
   // 首屏数据到达后丢弃本地缓存里已不存在的来源，避免筛选永远为空。
   useEffect(() => {
@@ -299,8 +318,6 @@ export function DealsApp({
       let ids: number[] | null = null;
       if (aiResult) {
         ids = aiResult.ids;
-      } else if (favoritesOnly) {
-        ids = favoriteIds();
       }
 
       const emptyIds = Boolean(ids && ids.length === 0);
@@ -315,7 +332,7 @@ export function DealsApp({
       try {
         let payload: DealsListResponse;
         if (ids && !emptyIds && ids.length > 500) {
-          // 收藏可能超过单次 500 条上限，按块请求后合并，避免静默丢条目。
+          // AI 结果可能超过单次 500 条上限，按块请求后合并，避免静默丢条目。
           const chunks: number[][] = [];
           for (let index = 0; index < ids.length; index += 500) {
             chunks.push(ids.slice(index, index + 500));
@@ -407,7 +424,7 @@ export function DealsApp({
         return null;
       }
     },
-    [selectedSources, favoritesOnly, aiResult, favoriteIds, preferencesOnly, preferenceTags],
+    [selectedSources, aiResult, preferencesOnly, preferenceTags],
   );
 
   useEffect(() => {
@@ -447,7 +464,7 @@ export function DealsApp({
 
   const loadMore = useCallback(async () => {
     if (loadingMore || !data?.nextCursor || !data.hasMore) return;
-    if (aiResult || favoritesOnly) return;
+    if (aiResult) return;
 
     setLoadingMore(true);
     try {
@@ -455,33 +472,7 @@ export function DealsApp({
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, data, fetchPage, aiResult, favoritesOnly]);
-
-  const toggleFavorite = useCallback(
-    (id: number) => {
-      if (!data) return;
-
-      const item = data.items.find((candidate) => candidate.id === id);
-      if (!item) return;
-
-      const nextValue = !item.favorite;
-      setFavorite(id, nextValue);
-
-      setData((previous) =>
-        previous
-          ? {
-              ...previous,
-              items: previous.items.map((candidate) =>
-                candidate.id === id
-                  ? { ...candidate, favorite: nextValue }
-                  : candidate,
-              ),
-            }
-          : previous,
-      );
-    },
-    [data, setFavorite],
-  );
+  }, [loadingMore, data, fetchPage, aiResult]);
 
   const toggleSource = useCallback((source: SourceId) => {
     setSelectedSources((previous) => {
@@ -539,16 +530,15 @@ export function DealsApp({
   const clearFilters = useCallback(() => {
     clearSearch();
     setSelectedSources(new Set());
-    setFavoritesOnly(false);
     setPreferencesOnly(false);
   }, [clearSearch]);
 
   // 后台词表变了以后，本地保存的偏好里可能留下已删除的词，
   // 这些词会让「猜你喜欢」一直筛不到内容，这里按当前词表自动清掉。
   useEffect(() => {
-    if (tagOptions.length === 0 || preferenceTags.length === 0) return;
+    if (availableTagOptions.length === 0 || preferenceTags.length === 0) return;
 
-    const allowed = new Set(tagOptions.map((option) => option.tag));
+    const allowed = new Set(availableTagOptions.map((option) => option.tag));
     const kept = preferenceTags.filter((tag) => allowed.has(tag));
     if (kept.length === preferenceTags.length) return;
 
@@ -561,7 +551,7 @@ export function DealsApp({
     } catch {
       // 浏览器禁用存储时只影响当前页面。
     }
-  }, [tagOptions, preferenceTags]);
+  }, [availableTagOptions, preferenceTags]);
 
   /** 保存兴趣偏好；保存后自动切到「猜你喜欢」。 */
   const savePreferences = useCallback((tags: string[]) => {
@@ -580,7 +570,6 @@ export function DealsApp({
     setPreferenceTags(unique);
     setPreferenceDialogOpen(false);
     setPreferencesOnly(unique.length > 0);
-    if (unique.length > 0) setFavoritesOnly(false);
   }, []);
 
   /** 首次弹窗点「跳过」也写入空偏好，避免每次访问重复打扰。 */  const cancelPreferences = useCallback(() => {
@@ -604,31 +593,7 @@ export function DealsApp({
       return;
     }
     setPreferencesOnly((value) => !value);
-    setFavoritesOnly(false);
   }, [preferenceTags.length]);
-
-  const currentTab: HomeTab = favoritesOnly
-    ? 'favorites'
-    : preferencesOnly
-      ? 'forYou'
-      : 'all';
-
-  const handleTabChange = useCallback(
-    (tab: HomeTab) => {
-      if (tab === 'favorites') {
-        setFavoritesOnly(true);
-        setPreferencesOnly(false);
-        return;
-      }
-      setFavoritesOnly(false);
-      if (tab === 'forYou') {
-        togglePreferences();
-        return;
-      }
-      setPreferencesOnly(false);
-    },
-    [togglePreferences],
-  );
 
   const handleAiSearch = useCallback(
     async (
@@ -721,7 +686,6 @@ export function DealsApp({
     Boolean(aiQuery) ||
     Boolean(activeTag) ||
     selectedSources.size > 0 ||
-    favoritesOnly ||
     preferencesOnly;
 
   const aiOrder = useMemo(() => {
@@ -741,9 +705,6 @@ export function DealsApp({
       if (selectedSources.size > 0 && !selectedSources.has(item.source)) {
         return false;
       }
-      if (favoritesOnly && !item.favorite) {
-        return false;
-      }
       if (aiOrder && !aiOrder.has(item.id)) return false;
       return true;
     });
@@ -760,9 +721,9 @@ export function DealsApp({
       if (aTime !== bTime) return bTime - aTime;
       return b.id - a.id;
     });
-  }, [data, selectedSources, favoritesOnly, aiOrder]);
+  }, [data, selectedSources, aiOrder]);
 
-  const hasMore = Boolean(data?.hasMore) && !aiOrder && !favoritesOnly;
+  const hasMore = Boolean(data?.hasMore) && !aiOrder;
   const visibleItems = filteredItems;
 
   // 触底自动加载下一页；同时保留手动按钮作为兜底。
@@ -785,16 +746,7 @@ export function DealsApp({
     return () => observer.disconnect();
   }, [hasMore, loadMore, data?.nextCursor]);
 
-  const favoriteCount = data
-    ? new Set([
-        ...Object.entries(localStatesRef.current)
-          .filter(([, state]) => state.favorite)
-          .map(([id]) => Number(id)),
-        ...data.items.filter((item) => item.favorite).map((item) => item.id),
-      ]).size
-    : 0;
-  const displayTotal =
-    aiOrder || favoritesOnly ? filteredItems.length : data?.total ?? 0;
+  const displayTotal = aiOrder ? filteredItems.length : data?.total ?? 0;
   const site = data?.site ?? initialSite;
 
   let content: ReactNode;
@@ -882,7 +834,7 @@ export function DealsApp({
           }
         />
       );
-    } else if (data.items.length === 0 && !favoritesOnly) {
+    } else if (data.items.length === 0) {
       if (!data.fetchedAt && data.fetching) {
         content = (
           <EmptyState
@@ -910,15 +862,6 @@ export function DealsApp({
           />
         );
       }
-    } else if (favoritesOnly && favoriteCount === 0) {
-      content = (
-        <EmptyState
-          icon={<Bookmark className="h-6 w-6" aria-hidden="true" />}
-          title="还没有收藏的优惠"
-          description="点击卡片右上角的书签即可收藏，状态会保存在当前浏览器，刷新后依然保留。"
-          action={<Button onClick={clearFilters}>查看全部优惠</Button>}
-        />
-      );
     } else if (hasFilters) {
       content = (
         <EmptyState
@@ -943,7 +886,6 @@ export function DealsApp({
         <DealMasonry
           items={visibleItems}
           highlight={aiQuery || undefined}
-          onToggleFavorite={toggleFavorite}
           onTagClick={handleTagClick}
         />
 
@@ -995,23 +937,27 @@ export function DealsApp({
         <div className="glass scroll-edge">
           <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
             <div ref={largeTitleRef} className="pb-3 pt-2 sm:pb-4 sm:pt-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="min-w-0 truncate text-[13px] font-semibold text-gold">
-                  {site.label}
-                </p>
-                {/* 移动端：账号入口占导航栏右上角动作位，不单独占一行 */}
+              <p className="truncate text-[13px] font-semibold text-gold">
+                {site.label}
+              </p>
+              <div className="mt-0.5 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h1 className="large-title text-ink">{site.title}</h1>
+                  {site.tagline && (
+                    <p className="mt-1.5 text-[15px] text-slate-500">
+                      {site.tagline}
+                    </p>
+                  )}
+                </div>
+                {/* 移动端账号入口：与大标题同行右侧，和桌面端动作位保持同一套语汇 */}
                 <a
                   href={accountHref}
                   aria-label={currentUserEmail ? '我的账号' : '登录'}
-                  className="-mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-ink transition-colors hover:bg-slate-200 md:hidden"
+                  className="mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-ink transition-colors hover:bg-slate-200 md:hidden"
                 >
                   <UserRound className="h-5 w-5" aria-hidden="true" />
                 </a>
               </div>
-              <h1 className="large-title mt-0.5 text-ink">{site.title}</h1>
-              {site.tagline && (
-                <p className="mt-1.5 text-[15px] text-slate-500">{site.tagline}</p>
-              )}
             </div>
 
             <div className="flex h-14 items-center gap-3">
@@ -1041,18 +987,6 @@ export function DealsApp({
               </div>
 
               <div className="ml-auto flex shrink-0 items-center gap-2">
-                <div className="hidden md:block">
-                  <Segmented<HomeTab>
-                    label="优惠视图"
-                    value={currentTab}
-                    onChange={handleTabChange}
-                    items={[
-                      { value: 'all', label: '全部' },
-                      { value: 'forYou', label: '猜你喜欢' },
-                      { value: 'favorites', label: '收藏', badge: favoriteCount },
-                    ]}
-                  />
-                </div>
                 <a
                   href={accountHref}
                   className="hidden h-9 items-center gap-1.5 rounded-full bg-slate-100 px-3.5 text-sm font-medium text-ink transition-colors hover:bg-slate-200 md:inline-flex"
@@ -1082,7 +1016,7 @@ export function DealsApp({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-4 sm:px-6 sm:pb-16 md:pt-5">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-12 pt-4 sm:px-6 sm:pb-16 md:pt-5">
         <AnnouncementBanner
           announcement={data?.announcement ?? EMPTY_ANNOUNCEMENT}
         />
@@ -1093,6 +1027,7 @@ export function DealsApp({
           onToggleSource={toggleSource}
           onClearSources={() => setSelectedSources(new Set())}
           preferencesOnly={preferencesOnly}
+          onTogglePreferences={togglePreferences}
           onEditPreferences={() => setPreferenceDialogOpen(true)}
           hasFilters={hasFilters}
           onClearFilters={clearFilters}
@@ -1185,20 +1120,12 @@ export function DealsApp({
         <div className="mt-4">{content}</div>
       </main>
 
-      <BottomTabBar
-        tab={currentTab}
-        onTabChange={handleTabChange}
-        favoriteCount={favoriteCount}
-        accountHref={accountHref}
-        accountActive={false}
-      />
-
       <PreferenceDialog
         open={preferenceDialogOpen}
-        options={tagOptions}
+        options={availableTagOptions}
         // 后台词表删掉的词不该继续占着偏好位：只保留仍在词表里的。
         initialTags={preferenceTags.filter((tag) =>
-          tagOptions.some((option) => option.tag === tag),
+          availableTagOptions.some((option) => option.tag === tag),
         )}
         onSave={savePreferences}
         onCancel={cancelPreferences}

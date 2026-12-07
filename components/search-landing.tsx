@@ -47,7 +47,7 @@ export function SearchLanding({
   const requestIdRef = useRef(0);
   const initialAppliedRef = useRef(false);
 
-  const { statesRef, ready, setFavorite } = useLocalDealStates();
+  const { statesRef, ready } = useLocalDealStates();
   const {
     result,
     searching,
@@ -193,24 +193,6 @@ export function SearchLanding({
     setLoadingItems(false);
     window.history.replaceState(null, '', '/search');
   }, [clear]);
-
-  const toggleFavorite = useCallback(
-    (id: number) => {
-      const item = items.find((candidate) => candidate.id === id);
-      if (!item) return;
-
-      const nextValue = !item.favorite;
-      setFavorite(id, nextValue);
-      setItems((previous) =>
-        previous.map((candidate) =>
-          candidate.id === id
-            ? { ...candidate, favorite: nextValue }
-            : candidate,
-        ),
-      );
-    },
-    [items, setFavorite],
-  );
 
   const handleTagClick = useCallback(
     (tag: string) => {
@@ -449,7 +431,6 @@ export function SearchLanding({
               <DealMasonry
                 items={items}
                 highlight={submittedQuery}
-                onToggleFavorite={toggleFavorite}
                 onTagClick={handleTagClick}
               />
             )}
