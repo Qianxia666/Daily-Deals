@@ -31,12 +31,10 @@ function useColumnCount(): number {
 export function DealMasonry({
   items,
   highlight,
-  onToggleFavorite,
   onTagClick,
 }: {
   items: DealItem[];
   highlight?: string;
-  onToggleFavorite: (id: number) => void;
   onTagClick?: (tag: string) => void;
 }) {
   const columnCount = useColumnCount();
@@ -65,7 +63,6 @@ export function DealMasonry({
               key={item.id}
               item={item}
               highlight={highlight}
-              onToggleFavorite={() => onToggleFavorite(item.id)}
               onTagClick={onTagClick}
             />
           ))}

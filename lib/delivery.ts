@@ -11,6 +11,7 @@ import {
   markDeliveriesDigested,
   markDeliveriesSkipped,
   markDeliveriesSkippedByIds,
+  skipDeliveriesForFailedAi,
   markDeliveryFailed,
   markDeliverySent,
   markDigestFailed,
@@ -116,6 +117,11 @@ export async function deliverPending(): Promise<void> {
   if (runtime.__dailyDealsDeliveryRunning) return;
 
   const limits = getAccountLimits();
+  // AI 转写已彻底失败的条目不再推送，先从队列里清掉，避免一直占位。
+  const failedAi = skipDeliveriesForFailedAi();
+  if (failedAi > 0) {
+    console.log(`[delivery] AI 转写失败跳过 ${failedAi} 条待投递`);
+  }
   // 满额用户的条目留在队列里会让其他用户永远排不上，这里直接排除。
   const pending = listPendingDeliveries(30, {
     skipSaturatedUsers: limits.dailyPush,

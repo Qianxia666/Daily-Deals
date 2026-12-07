@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
-  Bookmark,
   Check,
   ChevronDown,
   Clock3,
@@ -11,12 +10,11 @@ import {
 } from 'lucide-react';
 import { formatPublishedAt, getExpiryInfo } from '@/lib/format';
 import type { DealItem } from '@/lib/types';
-import { cn, truncateText } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 interface DealCardProps {
   item: DealItem;
   highlight?: string;
-  onToggleFavorite: () => void;
   onTagClick?: (tag: string) => void;
 }
 
@@ -55,15 +53,14 @@ function Highlighted({ text, query }: { text: string; query?: string }) {
 export function DealCard({
   item,
   highlight,
-  onToggleFavorite,
   onTagClick,
 }: DealCardProps) {
   const expiry = getExpiryInfo(item.expiresAt);
   const displayTitle = item.aiTitle || item.title;
   const titleChanged = Boolean(item.aiTitle && item.aiTitle !== item.title);
-  const shortTitle = truncateText(displayTitle, 40);
   const hasAi = Boolean(item.aiSummary);
   const [bodyOpen, setBodyOpen] = useState(false);
+  const [originalOpen, setOriginalOpen] = useState(false);
   const [bodyClamped, setBodyClamped] = useState(false);
   const bodyRef = useRef<HTMLParagraphElement>(null);
   const hasBody = Boolean(item.description);
@@ -98,7 +95,7 @@ export function DealCard({
         </p>
       )}
       {item.description && (
-        <p className="whitespace-pre-line break-words text-[13px] leading-relaxed text-slate-500">
+        <p className="whitespace-pre-line break-words text-[14px] leading-7 text-slate-600">
           {item.description}
         </p>
       )}
@@ -122,20 +119,6 @@ export function DealCard({
             </>
           )}
         </p>
-        <button
-          type="button"
-          aria-label={
-            item.favorite ? `取消收藏：${shortTitle}` : `收藏：${shortTitle}`
-          }
-          aria-pressed={item.favorite}
-          onClick={onToggleFavorite}
-          className="-mr-2.5 -mt-1.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-slate-100 sm:-mr-2 sm:-mt-1 sm:h-8 sm:w-8"
-        >
-          <Bookmark
-            className={cn('h-[18px] w-[18px]', item.favorite && 'fill-gold text-gold')}
-            aria-hidden="true"
-          />
-        </button>
       </div>
 
       <a
@@ -153,34 +136,24 @@ export function DealCard({
       </a>
 
       {hasAi ? (
-        <div className="relative mt-2.5 border-l-2 border-violet-200 pl-3 dark:border-violet-500/40">
-          <p className="text-[15px] leading-relaxed text-slate-700">
-            <Sparkles
-              className="mr-1 inline-block h-3.5 w-3.5 align-[-2px] text-violet-500"
-              aria-label="AI 摘要"
-            />
-            <Highlighted text={item.aiSummary ?? ''} query={highlight} />
-          </p>
+        <>
+          {/* AI 结论用浅紫底块单独承载，和下面的来源原文在视觉上分层。 */}
+          <div className="mt-3 rounded-xl bg-violet-50 px-3 py-2.5">
+            <p className="flex items-center gap-1 text-[12px] font-semibold text-violet-700">
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              AI 总结
+            </p>
+            <p className="mt-1 break-words text-[15px] leading-relaxed text-slate-700">
+              <Highlighted text={item.aiSummary ?? ''} query={highlight} />
+            </p>
+          </div>
 
-          {hasOriginal && (
-            <details className="group">
-              <summary
-                aria-label="查看原文"
-                title="查看原文"
-                className="-ml-3.5 flex min-h-8 cursor-pointer list-none items-center gap-0.5 rounded-full px-1 text-[13px] font-medium text-slate-500 transition-colors hover:text-ink [&::-webkit-details-marker]:hidden"
-              >
-                查看原文
-                <ChevronDown
-                  className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </summary>
-              <div className="mt-2 border-t border-line pt-2">
-                {originalContent}
-              </div>
-            </details>
+          {hasOriginal && originalOpen && (
+            <div className="mt-2 rounded-xl bg-slate-50 px-3 py-2.5">
+              {originalContent}
+            </div>
           )}
-        </div>
+        </>
       ) : (
         hasBody && (
           <div className="relative mt-2.5">
@@ -218,9 +191,28 @@ export function DealCard({
       <div
         className={cn(
           'flex flex-wrap items-center gap-1.5',
-          hasAi ? 'mt-1.5' : bodyToggle ? 'mt-3' : 'mt-2',
+          hasAi ? 'mt-2' : bodyToggle ? 'mt-3' : 'mt-2',
         )}
       >
+        {hasAi && hasOriginal && (
+          <button
+            type="button"
+            aria-label={originalOpen ? '收起来源原文' : '查看来源原文'}
+            aria-expanded={originalOpen}
+            onClick={() => setOriginalOpen((open) => !open)}
+            className="inline-flex min-h-8 cursor-pointer items-center gap-0.5 rounded-full bg-slate-100 px-3 text-[13px] font-medium leading-5 text-slate-600 transition-colors hover:bg-slate-200 hover:text-ink"
+          >
+            {originalOpen ? '收起原文' : '查看原文'}
+            <ChevronDown
+              className={cn(
+                'h-3.5 w-3.5 transition-transform duration-200',
+                originalOpen && 'rotate-180',
+              )}
+              aria-hidden="true"
+            />
+          </button>
+        )}
+
         {item.tags
           .filter((tag) => tag !== item.sourceName)
           .slice(0, 3)

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { SOURCE_NAMES } from '@/lib/constants';
 import { getDealById, getRelatedDeals, isSourceVisible } from '@/lib/db';
@@ -78,22 +79,32 @@ export default async function DealPage({
   const related = getRelatedDeals(deal.id, deal.tags, 4);
 
   return (
-    <div className="min-h-dvh px-4 py-6 md:py-10">
-      <div className="mx-auto w-full max-w-5xl">
-        <nav className="flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500">
-          <Link
-            href="/"
-            className="rounded-full px-2 py-1 transition-colors hover:bg-slate-100 hover:text-ink"
-          >
-            首页
-          </Link>
-          <span aria-hidden="true">/</span>
+    <div className="min-h-dvh">
+      <header className="sticky top-0 z-40">
+        <div className="glass scroll-edge">
+          <div className="mx-auto flex w-full max-w-5xl items-center gap-3 px-4 py-3 sm:px-6">
+            <Link
+              href="/"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-ink"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              返回
+            </Link>
+            <p className="truncate text-[15px] font-semibold text-ink">
+              优惠详情
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-5 md:pt-8 sm:px-6">
+        <nav className="hidden flex-wrap items-center gap-1.5 text-[13px] text-slate-500 sm:flex">
           <span>{sourceName}</span>
           <span aria-hidden="true">/</span>
           <span className="max-w-[18rem] truncate">{deal.title}</span>
         </nav>
 
-        <header className="mt-4">
+        <div className="mt-4">
           <h1 className="large-title break-words text-ink md:text-[2.75rem]">
             {deal.title}
           </h1>
@@ -116,7 +127,7 @@ export default async function DealPage({
               该优惠已过期，以下信息仅供参考，请以原链接页面为准。
             </p>
           ) : null}
-        </header>
+        </div>
 
         <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-card bg-white shadow-[var(--shadow-card)] sm:grid-cols-4">
           <Fact label="来源" value={sourceName} />

@@ -76,14 +76,21 @@ export function SearchField({
           type="submit"
           disabled={!value.trim() || loading}
           aria-label={mode === 'ai' ? '开始 AI 搜索' : '开始普通搜索'}
-          className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-4 text-[15px] font-medium text-ink transition-colors hover:bg-slate-100 disabled:pointer-events-none disabled:opacity-40 sm:px-5"
+          className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-ink transition-colors hover:bg-slate-200 disabled:pointer-events-none disabled:opacity-40 sm:w-auto sm:gap-1.5 sm:px-4"
         >
           {loading ? (
             <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
-            <span className="hidden sm:inline">
-              {mode === 'ai' ? 'AI 搜索' : '搜索'}
-            </span>
+            <>
+              {mode === 'ai' ? (
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Search className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span className="hidden text-[15px] font-medium sm:inline">
+                {mode === 'ai' ? 'AI 搜索' : '搜索'}
+              </span>
+            </>
           )}
         </button>
       )}
@@ -120,7 +127,7 @@ export function Chip({ active, onClick, children, className, label }: ChipProps)
   );
 }
 
-/** iOS 分段控制：桌面端用它在「全部 / 猜你喜欢 / 收藏」之间切换。 */
+/** iOS 分段控制：在「全部 / 猜你喜欢」两个视图之间切换。 */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -136,7 +143,7 @@ export function Segmented<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="flex items-center rounded-lg bg-slate-100 p-0.5"
+      className="inline-flex items-center rounded-lg bg-slate-100 p-0.5"
     >
       {items.map((item) => {
         const active = item.value === value;

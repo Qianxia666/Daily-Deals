@@ -1,4 +1,4 @@
-import { Check, SlidersHorizontal } from 'lucide-react';
+import { Check, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { SourceId, SourceStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Chip } from './ui/search-field';
@@ -10,6 +10,7 @@ interface FilterBarProps {
   onToggleSource: (source: SourceId) => void;
   onClearSources: () => void;
   preferencesOnly: boolean;
+  onTogglePreferences: () => void;
   onEditPreferences: () => void;
   hasFilters: boolean;
   onClearFilters: () => void;
@@ -23,6 +24,7 @@ export function FilterBar({
   onToggleSource,
   onClearSources,
   preferencesOnly,
+  onTogglePreferences,
   onEditPreferences,
   hasFilters,
   onClearFilters,
@@ -45,16 +47,20 @@ export function FilterBar({
             {totalActive}
           </span>
         </Chip>
-        {preferencesOnly && (
-          <button
-            type="button"
-            onClick={onEditPreferences}
-            className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-violet-50 px-4 text-sm font-medium text-violet-700 transition-colors hover:bg-violet-100"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            调整兴趣
-          </button>
-        )}
+        <Chip
+          active={preferencesOnly}
+          onClick={onTogglePreferences}
+          label={preferencesOnly ? '取消「猜你喜欢」筛选' : '只看我感兴趣的品类'}
+        >
+          <Sparkles
+            className={cn(
+              'h-3.5 w-3.5',
+              preferencesOnly ? 'text-white' : 'text-violet-600',
+            )}
+            aria-hidden="true"
+          />
+          猜你喜欢
+        </Chip>
         {sources.map((source) => {
           const active = selectedSources.has(source.id);
           return (
@@ -77,6 +83,16 @@ export function FilterBar({
             </Chip>
           );
         })}
+        {preferencesOnly && (
+          <button
+            type="button"
+            onClick={onEditPreferences}
+            className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-ink"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            调整兴趣
+          </button>
+        )}
         {hasFilters && (
           <button
             type="button"

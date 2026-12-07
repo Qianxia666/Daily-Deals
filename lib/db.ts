@@ -4144,6 +4144,8 @@ export function listPendingDeliveries(
        JOIN users u ON u.id = d.user_id AND u.disabled = 0
        JOIN deals ON deals.id = d.deal_id
        WHERE d.status = 'pending' AND d.attempts < 3
+         -- 只有 AI 转写完成的条目才允许推送，避免抢发原文标题。
+         AND deals.ai_at IS NOT NULL
          AND (deals.expires_at IS NULL OR deals.expires_at > ?)
          ${saturationFilter}
          ${cursorFilter}
@@ -4189,6 +4191,19 @@ export function listPendingDeliveries(
     tags: parseStoredTags(row.tags),
     createdAt: row.created_at,
   }));
+}
+
+/** AI 转写彻底失败（重试耗尽）的条目不再推送，避免长期占住待投递队列。 */
+export function skipDeliveriesForFailedAi(): number {
+  return getDb()
+    .prepare(
+      `UPDATE deliveries SET status = 'skipped', error = 'AI 转写失败，已放弃推送'
+       WHERE status = 'pending'
+         AND deal_id IN (
+           SELECT id FROM deals WHERE ai_at IS NULL AND ai_attempts >= 3
+         )`,
+    )
+    .run().changes;
 }
 
 export function countUserPushesToday(userId: number): number {
