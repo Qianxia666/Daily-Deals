@@ -70,5 +70,5 @@ body:
     attributes:
       label: 参与意愿
       options:
-        - label: 我愿意提交 PR 实现这个功能（会先按 CONTRIBUTING.md 跑完自检）
+        - label: 我愿意提交 PR 实现这个功能（会先跑完 typecheck / lint / test）
         - label: 我可以补充截图 / 录屏 / 数据样本帮助说明

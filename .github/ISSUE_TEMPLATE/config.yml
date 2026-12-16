@@ -2,7 +2,7 @@ blank_issues_enabled: false
 contact_links:
   - name: 安全漏洞报告（私密）
     url: https://github.com/Qianxia666/Daily-Deals/security/advisories/new
-    about: 发现可被利用的安全问题请走这里，仅维护者可见；请勿开公开 issue。参见 SECURITY.md。
+    about: 发现可被利用的安全问题请走这里，仅维护者可见；请勿开公开 issue。请通过仓库的私密安全公告提交。
   - name: 部署与使用问题
     url: https://github.com/Qianxia666/Daily-Deals/blob/main/README.md
     about: 安装、升级、备份、反向代理与常见报错的完整说明都在 README 的「快速开始 / 配置 / 部署与升级 / 常见问题」几节。
