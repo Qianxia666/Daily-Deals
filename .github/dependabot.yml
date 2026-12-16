@@ -1,0 +1,65 @@
+# 依赖与供应链自动更新（Dependabot）
+# 目的：让 CVE 修复以 PR 形式自动到达，避免依赖长期停留在含漏洞的版本。
+# 策略：全部 weekly（每周一次，避免 PR 噪音），并限制同时打开的 PR 数量。
+version: 2
+
+updates:
+  # ── npm 生产 + 开发依赖 ────────────────────────────────────────────────
+  - package-ecosystem: npm
+    directory: '/'
+    schedule:
+      interval: weekly
+      day: monday
+      time: '04:00'
+      timezone: Asia/Shanghai
+    open-pull-requests-limit: 5
+    # 只提升到满足 package.json 范围的最新版本，不做 large-bump 语义变更
+    versioning-strategy: increase
+    labels:
+      - dependencies
+      - npm
+    commit-message:
+      prefix: 'deps'
+      include: scope
+    # minor + patch 合并成一个 PR，减少 review 负担；major 单独开 PR 人工评估
+    groups:
+      npm-minor-patch:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+
+  # ── GitHub Actions：SHA 固定，自动跟进上游安全更新 ──
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule:
+      interval: weekly
+      day: monday
+      time: '04:00'
+      timezone: Asia/Shanghai
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - ci
+    commit-message:
+      prefix: 'ci'
+    groups:
+      github-actions:
+        patterns:
+          - '*'
+
+  # ── Docker：基础镜像（node:22-alpine）与 Dockerfile 指令更新 ───────────
+  - package-ecosystem: docker
+    directory: '/'
+    schedule:
+      interval: weekly
+      day: monday
+      time: '04:00'
+      timezone: Asia/Shanghai
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies
+      - docker
+    commit-message:
+      prefix: 'docker'
