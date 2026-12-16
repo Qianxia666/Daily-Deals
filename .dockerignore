@@ -1,0 +1,23 @@
+node_modules
+.next
+.git
+.gitignore
+data
+data/**
+.env
+.env.*
+!.env.example
+*.log
+.tmp
+.claude
+README.md
+
+# 禁止把密钥材料与本地数据库打进构建上下文
+*.pem
+*.key
+*.crt
+.npmrc
+*.db
+*.db-wal
+*.db-shm
+*.tsbuildinfo

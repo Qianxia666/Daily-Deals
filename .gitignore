@@ -1,0 +1,34 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+next-env.d.ts
+
+# database / local data
+/data/
+*.db
+*.db-wal
+*.db-shm
+
+# env
+.env
+.env*
+!.env.example
+.env.local
+.env.*.local
+
+# local tooling / build cache
+.claude/
+skills-lock.json
+*.tsbuildinfo
+.uploads/
+
+# logs & misc
+*.log
+.DS_Store
+.tmp/
+
+# 本机部署覆盖（网络/资源限制，因机而异，不入库）
+docker-compose.override.yml

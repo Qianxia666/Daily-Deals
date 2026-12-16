@@ -1,0 +1,66 @@
+Daily Deals · 每日优惠情报
+Copyright (C) 2026 Qianxia666
+
+This project is licensed under the GNU Affero General Public License,
+version 3 (AGPL-3.0). The full license text is in the LICENSE file at the
+root of this repository.
+
+AGPL-3.0 §13 requires that users interacting with a modified version over a
+network be offered the corresponding source code. If you run a modified
+Daily Deals as a public service, keep your modifications available under
+AGPL-3.0.
+
+--------------------------------------------------------------------------------
+Third-party components
+--------------------------------------------------------------------------------
+
+The following table lists the direct runtime and build-time dependencies
+declared in package.json. Versions and licenses were read from the installed
+packages and cross-checked against the resolved versions in package-lock.json;
+re-check this table whenever dependencies are upgraded.
+
+| Package                    | Version | License    | AGPL-3.0 compatibility |
+| -------------------------- | ------- | ---------- | ---------------------- |
+| next                       | 15.5.29 | MIT        | Compatible             |
+| react                      | 19.3.1  | MIT        | Compatible             |
+| react-dom                  | 19.3.1  | MIT        | Compatible             |
+| tailwindcss                | 4.3.5   | MIT        | Compatible             |
+| @tailwindcss/postcss       | 4.3.5   | MIT        | Compatible             |
+| better-sqlite3             | 13.0.3  | MIT        | Compatible             |
+| fast-xml-parser            | 5.12.1  | MIT        | Compatible             |
+| undici                     | 8.12.4  | MIT        | Compatible             |
+| clsx                       | 2.1.1   | MIT        | Compatible             |
+| tailwind-merge             | 3.7.0   | MIT        | Compatible             |
+| lucide-react               | 1.70.0  | ISC        | Compatible             |
+| class-variance-authority   | 0.7.1   | Apache-2.0 | Compatible             |
+
+Compatibility notes:
+
+* MIT and ISC are permissive licenses. Their terms are satisfied by keeping
+  the copyright and permission notices, and they may be combined into an
+  AGPL-3.0 work.
+* Apache-2.0 is compatible with GPLv3 and therefore with AGPL-3.0 in the
+  direction used here (Apache-2.0 component inside an AGPL-3.0 work).
+* Transitive dependencies are pinned by package-lock.json. Anyone
+  redistributing a build should re-check the tree with a license scanner,
+  because a dependency upgrade may introduce a different license.
+
+--------------------------------------------------------------------------------
+Third-party content
+--------------------------------------------------------------------------------
+
+Daily Deals aggregates publicly available feeds and pages from external
+sites (see BUILTIN_SOURCES in lib/sources.ts). Titles, summaries and links
+that originate from those sites remain the property of their respective
+publishers and are shown for personal, informational use. This project does
+not grant any rights to that third-party content, and it is not affiliated
+with or endorsed by any of the source sites.
+
+--------------------------------------------------------------------------------
+No warranty
+--------------------------------------------------------------------------------
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more
+details.

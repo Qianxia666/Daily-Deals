@@ -1,0 +1,74 @@
+name: 功能建议
+description: 提出新功能、增强现有功能或改进体验的想法
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |-
+        功能建议不需要写代码，但请尽量把「问题」说清楚：我们更愿意讨论「你遇到什么困难」，而不是只讨论「实现细节」。
+        若你能自己提 PR，请在最后一节勾选，维护者会先给出实现方向再合入。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决的问题
+      description: 你现在遇到的困难或不便。写清使用场景与频率，而不是直接给方案。
+      placeholder: |-
+        例：我订阅了 3 个品类，每天要看 60 条更新，逐条点开才能判断是否值得买。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的方案
+      description: 你希望它怎么工作。涉及界面时描述入口位置、交互步骤与可访问性要求（键盘操作、焦点、对比度）。
+      placeholder: |-
+        例：在列表页加「只看折扣 ≥50%」的筛选，状态写进 URL，刷新与分享后保持。
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案
+      description: 你试过的其它做法，以及为什么不满足（例如现有配置项、外部工具、脚本）。
+      placeholder: 例：目前用关键词订阅推送，但噪音太大，无法按折扣力度过滤。
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      description: 这个改动大概会碰到哪一层，便于评估工作量。
+      options:
+        - 前端界面 / 交互
+        - 抓取与来源适配
+        - AI 摘要 / 搜索
+        - 订阅与推送
+        - 管理后台
+        - 部署 / 配置 / 文档
+        - 其它
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: breaking
+    attributes:
+      label: 兼容性影响
+      description: 勾选所有适用的项；不确定就不勾，维护者会一起评估。
+      options:
+        - label: 需要新增或修改环境变量 / 配置项
+        - label: 需要修改数据库结构（需要迁移与回滚方案）
+        - label: 会改变现有 API 的返回结构（对第三方调用方不兼容）
+        - label: 会显著增加资源占用（内存 / CPU / 抓取请求量）
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: 参与意愿
+      options:
+        - label: 我愿意提交 PR 实现这个功能（会先按 CONTRIBUTING.md 跑完自检）
+        - label: 我可以补充截图 / 录屏 / 数据样本帮助说明

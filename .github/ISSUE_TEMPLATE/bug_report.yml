@@ -1,0 +1,114 @@
+name: 缺陷报告
+description: 报告可复现的功能异常、界面缺陷或部署失败（非安全漏洞）
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |-
+        感谢反馈。提 issue 前请先做两件事：
+
+        1. 确认镜像或代码已是较新版本（`docker compose pull && docker compose up -d`，或 `git pull` 后重新构建），避免报告已修复的问题。
+        2. 在 issue 列表里搜索关键字，避免重复。
+
+        **安全漏洞请勿在此提交**，请走「安全漏洞报告」入口（私密 advisory）。
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 镜像标签或提交号。镜像用户填 `docker inspect` 里的 tag（如 latest / sha-1a2b3c4 / 20251201）；源码用户填 `git rev-parse --short HEAD`。
+      placeholder: 例如 sha-1a2b3c4，或 20251201，或 v1.2.3
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: 部署方式
+      description: 选择最接近的一项。反代指前面有 Nginx / Caddy / Traefik / Cloudflare 等。
+      options:
+        - Docker（直接用 ghcr 镜像 + docker compose）
+        - Docker（本地 docker build 源码构建）
+        - 裸机（node 直接 npm run start）
+        - 裸机 + 反向代理
+        - Docker + 反向代理
+        - 其它（在下方环境信息里说明）
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境信息
+      description: 宿主机系统与架构、Node 或 Docker 版本、浏览器与版本、是否启用反向代理及其配置要点。
+      placeholder: |-
+        例：
+        - 系统：Debian 12 / amd64
+        - Docker：27.3.1，Compose v2.29
+        - 浏览器：Chrome 131
+        - 反代：Nginx 1.24，仅转发 80/443 到 127.0.0.1:3000
+    validations:
+      required: true
+
+  - type: textarea
+    id: health
+    attributes:
+      label: 健康检查返回
+      description: |-
+        在其部署环境里请求 `GET /api/health`（正常应返回 `{"status":"ok"}`），把完整响应体贴进来；若你的环境改过该路径，请粘贴实际使用的那一个路径的响应。同时可附上页面实际打开的 URL（隐去域名可保留路径）。
+      placeholder: |-
+        请求：GET /api/health
+        状态码：200
+        响应体：{"status":"ok"}
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 按顺序编号，写到别人能照着走完的程度。包含入口 URL、点击了哪些按钮、输入了什么。
+      placeholder: |-
+        1. 打开 /
+        2. 在搜索框输入 …，回车
+        3. 点击结果第 2 条
+        4. 观察到 …
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为 / 实际行为
+      description: 分别写清楚「应该怎样」与「现在怎样」。界面问题请附截图或录屏（gif / mp4 可直接拖入）。
+      placeholder: |-
+        期望：…
+        实际：…
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志与报错
+      description: |-
+        相关日志片段（`docker compose logs --tail=200 app`，或浏览器 Console / Network 报错）。
+        **提交前必须脱敏**：删除或替换 `ADMIN_PASSWORD`、AI 服务 key、Cookie / SessionID、真实域名与公网 IP、邮箱，替换为 `***`。只贴相关片段，不要贴全量日志。
+      placeholder: |-
+        app-1  | Error: ...
+        （已脱敏：密钥替换为 ***）
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索过 issue 列表，没有找到相同问题
+          required: true
+        - label: 我使用的是较新版本，且已尝试重启容器 / 重新构建
+          required: true
+        - label: 我已确认上面的日志与截图不含密钥、口令、Cookie、真实域名等敏感信息
+          required: true
