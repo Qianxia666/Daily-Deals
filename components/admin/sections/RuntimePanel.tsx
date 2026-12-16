@@ -64,6 +64,11 @@ export interface RuntimePanelProps {
   saving: boolean;
 }
 
+/** 词表与打标参数改动后都只对新条目生效，存量要在「品类标签」里重新打标。 */
+function needsRetag(key: string): boolean {
+  return key.startsWith('AI_TAGS_') || key === 'AI_TAG_VOCABULARY';
+}
+
 export function RuntimePanel({
   data,
   runtimeGroups,
@@ -196,7 +201,7 @@ export function RuntimePanel({
                             需重建容器
                           </span>
                         )}
-                        {field.key.startsWith('AI_TAGS_') && (
+                        {needsRetag(field.key) && (
                           <span className="rounded-full border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[9px] text-sky-800">
                             需重新打标
                           </span>
@@ -284,9 +289,9 @@ export function RuntimePanel({
                         {inactive
                           ? '当前「AI 搜索范围」为所有在架优惠，此项不生效；切换为按天数后才使用。'
                           : field.description}
-                        {field.key.startsWith('AI_TAGS_') && (
+                        {needsRetag(field.key) && (
                           <span className="mt-0.5 block text-amber-600">
-                            只对之后新打标的优惠生效；要让存量数据按新配置更新，请在「品类标签」里点「重新打标」。
+                            只对之后新打标的优惠生效；存量优惠的标签不会自动变，要按新词表更新请到「品类标签」点「重新打标」（需 AI 可用）。
                           </span>
                         )}
                       </span>

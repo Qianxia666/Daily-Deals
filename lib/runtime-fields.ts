@@ -194,7 +194,7 @@ export const FIELDS: RuntimeFieldDef[] = [
     label: '标签词表',
     group: 'AI 改写与搜索',
     description:
-      '每行或用逗号分隔。词表同时包含品类标签与品牌标签，模型只会从词表里选；转正的新标签会自动并入这里。存量数据可在「品类标签」区域补全。',
+      '每行或用逗号分隔。词表同时包含品类标签与品牌标签，模型只会从词表里选；转正的新标签会自动并入这里。这里保存过就一直以后台为准，.env 的同名变量只在后台未设置时才生效；存量数据的标签不会自动变，可在「品类标签」里重新打标。',
     type: 'textarea',
     defaultValue: DEFAULT_TAG_VOCABULARY.join('\n'),
   },
