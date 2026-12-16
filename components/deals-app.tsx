@@ -1102,7 +1102,19 @@ export function DealsApp({
               <span className="text-sky-800"> · 标签「{activeTag}」</span>
             )}
             {preferencesOnly && (
-              <span className="text-violet-800"> · 猜你喜欢</span>
+              <>
+                <span className="text-violet-800"> · 猜你喜欢</span>
+                <span aria-hidden="true" className="mx-1.5 text-slate-300">
+                  ·
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPreferenceDialogOpen(true)}
+                  className="font-semibold text-violet-800 underline-offset-2 hover:underline"
+                >
+                  调整推荐
+                </button>
+              </>
             )}
             {hasFilters && !aiQuery && !activeTag && !preferencesOnly && (
               <span> · 已筛选</span>
