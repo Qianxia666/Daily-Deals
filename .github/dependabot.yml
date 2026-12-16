@@ -61,5 +61,10 @@ updates:
     labels:
       - dependencies
       - docker
+    # 运行时固定 Node 22 LTS（与 README / Dockerfile 一致），大版本不自动提 PR
+    ignore:
+      - dependency-name: 'node'
+        update-types:
+          - version-update:semver-major
     commit-message:
       prefix: 'docker'
