@@ -48,10 +48,14 @@ export function AnnouncementBanner({ announcement }: { announcement: Announcemen
       aria-label="站点公告"
       className="mb-4 flex gap-2.5 rounded-xl bg-amber-50 px-3.5 py-2.5"
     >
+      {/* 圆点按首行行高居中：外层取 1.625em（= text-[14px] 的 leading-relaxed），
+          不再用固定 mt 值，字号或行高变化时也不会跑偏。 */}
       <span
         aria-hidden="true"
-        className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600"
-      />
+        className="flex h-[1.625em] shrink-0 items-center text-[14px]"
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />
+      </span>
       <p className="whitespace-pre-line text-[14px] leading-relaxed text-amber-800">
         {announcement.text}
       </p>

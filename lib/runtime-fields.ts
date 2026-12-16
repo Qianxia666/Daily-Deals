@@ -524,6 +524,32 @@ export const FIELDS: RuntimeFieldDef[] = [
     defaultValue: '',
   },
   {
+    key: 'LLM_FALLBACK_MODEL',
+    label: '备用 AI 模型',
+    group: 'AI 改写与搜索',
+    description:
+      '主模型调用失败（网络错误或返回非 2xx）时自动改用该模型重试一次；留空则关闭备用。',
+    type: 'text',
+    defaultValue: '',
+  },
+  {
+    key: 'LLM_FALLBACK_BASE_URL',
+    label: '备用 AI 接口地址',
+    group: 'AI 改写与搜索',
+    description:
+      '备用模型所在服务商的 OpenAI 兼容地址，需包含 /v1；留空沿用主模型的接口地址。',
+    type: 'text',
+    defaultValue: '',
+  },
+  {
+    key: 'LLM_FALLBACK_API_KEY',
+    label: '备用 AI API Key',
+    group: 'AI 改写与搜索',
+    description: '备用模型服务商的 Key；留空沿用主模型的 Key。留空表示保持当前值不变。',
+    type: 'password',
+    secret: true,
+  },
+  {
     key: 'LLM_MAX_ITEMS_PER_RUN',
     label: '每轮最多改写条数',
     group: 'AI 改写与搜索',
@@ -1060,6 +1086,39 @@ export const FIELDS: RuntimeFieldDef[] = [
       '每天什么时候发送超限合并摘要，默认 20:30，格式 HH:mm，按北京时间执行。',
     type: 'text',
     defaultValue: '20:30',
+  },
+  {
+    key: 'DIGEST_FOLLOW_ENABLED',
+    label: '启用个人关注汇总',
+    group: '用户与订阅',
+    description:
+      '每天把当天 0 点到现在命中本人订阅的条目合并成一条摘要推送，不占用个人每日推送额度。',
+    type: 'select',
+    defaultValue: 'true',
+    options: [
+      { value: 'true', label: '开启' },
+      { value: 'false', label: '关闭' },
+    ],
+  },
+  {
+    key: 'DIGEST_FOLLOW_TIME',
+    label: '个人关注汇总时间',
+    group: '用户与订阅',
+    description:
+      '每天什么时候发送个人关注汇总，默认 20:30，格式 HH:mm，按北京时间执行；排在超限合并推送之前。',
+    type: 'text',
+    defaultValue: '20:30',
+  },
+  {
+    key: 'DIGEST_FOLLOW_MAX_ITEMS',
+    label: '个人关注汇总条数',
+    group: '用户与订阅',
+    description:
+      '个人汇总最多列出多少条命中订阅的优惠，默认 20；超出部分提示点击查看全部。',
+    type: 'number',
+    defaultValue: '20',
+    min: 1,
+    max: 50,
   },
   {
     key: 'DIGEST_SITE_ENABLED',

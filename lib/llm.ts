@@ -10,8 +10,7 @@ import {
   type AiPendingDeal,
   type AiTagPendingDeal,
 } from './db';
-import { readResponseText, request } from './http';
-import { recordAiCall } from './ai-usage';
+import { requestAiChat } from './ai-request';
 import { matchSubscriptionsForDeal } from './delivery';
 import { chatCompletionUrl } from './chat-endpoint';
 import {
@@ -408,37 +407,6 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/**
- * 包一层 request：记录这次调用用的到底是哪个模型，便于后台核对「有没有偷偷走别的模型」。
- */
-async function trackedRequest(
-  purpose: string,
-  model: string,
-  ...args: Parameters<typeof request>
-) {
-  const started = Date.now();
-  try {
-    const response = await request(...args);
-    recordAiCall({
-      purpose,
-      model,
-      ok: response.ok,
-      ms: Date.now() - started,
-      note: response.ok ? undefined : `HTTP ${response.status}`,
-    });
-    return response;
-  } catch (error) {
-    recordAiCall({
-      purpose,
-      model,
-      ok: false,
-      ms: Date.now() - started,
-      note: error instanceof Error ? error.message.slice(0, 60) : 'error',
-    });
-    throw error;
-  }
-}
-
 async function callModelBatch(
   config: AiConfig,
   deals: AiPendingDeal[],
@@ -472,21 +440,14 @@ async function callModelBatch(
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await trackedRequest('改写', config.model,
+      const { response, body } = await requestAiChat(
+        '改写',
+        config.model,
         config.endpoint,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${config.apiKey}`,
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          body: JSON.stringify(payload),
-        },
+        config.apiKey,
+        payload,
         config.timeoutMs,
       );
-
-      const body = await readResponseText(response);
 
       if (!response.ok) {
         const retryable = response.status === 429 || response.status >= 500;
@@ -756,21 +717,15 @@ async function callTagModelBatch(
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await trackedRequest('打标', config.model,
+      const { response, body } = await requestAiChat(
+        '打标',
+        config.model,
         config.endpoint,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${config.apiKey}`,
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          body: JSON.stringify(payload),
-        },
+        config.apiKey,
+        payload,
         config.tagTimeoutMs,
       );
 
-      const body = await readResponseText(response);
       if (!response.ok) {
         const retryable = response.status === 429 || response.status >= 500;
         if (retryable && attempt === 0) {
@@ -1134,21 +1089,15 @@ async function callSearchModel(
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await trackedRequest('搜索精排', config.searchModel,
+      const { response, body } = await requestAiChat(
+        '搜索精排',
+        config.searchModel,
         config.endpoint,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${config.apiKey}`,
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          body: JSON.stringify(payload),
-        },
+        config.apiKey,
+        payload,
         config.searchTimeoutMs,
       );
 
-      const body = await readResponseText(response);
       if (!response.ok) {
         const retryable = response.status === 429 || response.status >= 500;
         if (retryable && attempt === 0) {
@@ -1222,21 +1171,14 @@ export async function expandKeywordsWithAi(
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await trackedRequest('关键词扩写', config.model,
+      const { response, body } = await requestAiChat(
+        '关键词扩写',
+        config.model,
         config.endpoint,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${config.apiKey}`,
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          body: JSON.stringify(payload),
-        },
+        config.apiKey,
+        payload,
         config.expandTimeoutMs,
       );
-
-      const body = await readResponseText(response);
 
       if (!response.ok) {
         const retryable = response.status === 429 || response.status >= 500;
@@ -1413,22 +1355,16 @@ ${tags.join('、')}
   };
 
   try {
-    const response = await trackedRequest('搜索', config.searchModel,
+    const { response, body } = await requestAiChat(
+      '搜索',
+      config.searchModel,
       config.endpoint,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${config.apiKey}`,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(payload),
-      },
+      config.apiKey,
+      payload,
       timeoutMs,
     );
 
     if (!response.ok) return [];
-    const body = await readResponseText(response);
     const data = JSON.parse(body) as {
       choices?: { message?: { content?: string } }[];
     };
@@ -1546,22 +1482,16 @@ export async function suggestTagsForQuery(
   };
 
   try {
-    const response = await trackedRequest('标签建议', config.searchModel,
+    const { response, body } = await requestAiChat(
+      '标签建议',
+      config.searchModel,
       config.endpoint,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${config.apiKey}`,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(payload),
-      },
+      config.apiKey,
+      payload,
       timeoutMs,
     );
 
     if (!response.ok) return null;
-    const body = await readResponseText(response);
     const data = JSON.parse(body) as {
       choices?: { message?: { content?: string } }[];
     };

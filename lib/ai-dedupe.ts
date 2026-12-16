@@ -5,8 +5,7 @@ import {
   pickExistingLinks,
   type PendingDelivery,
 } from './db';
-import { readResponseText, request } from './http';
-import { recordAiCall } from './ai-usage';
+import { requestAiChat } from './ai-request';
 import { chatCompletionUrl } from './chat-endpoint';
 import {
   getDedupeSettings,
@@ -187,28 +186,14 @@ async function askDuplicates(
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const startedAt = Date.now();
-      const response = await request(
+      const { response, body } = await requestAiChat(
+        '判重',
+        config.model,
         config.endpoint,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${config.apiKey}`,
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          body: JSON.stringify(payload),
-        },
+        config.apiKey,
+        payload,
         config.timeoutMs,
       );
-      recordAiCall({
-        purpose: '判重',
-        model: config.model,
-        ok: response.ok,
-        ms: Date.now() - startedAt,
-        note: response.ok ? undefined : `HTTP ${response.status}`,
-      });
-      const body = await readResponseText(response);
 
       if (!response.ok) {
         const retryable = response.status === 429 || response.status >= 500;

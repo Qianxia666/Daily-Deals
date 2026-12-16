@@ -4019,7 +4019,7 @@ export interface PendingDigest {
   id: number;
   userId: number;
   channelId: number;
-  kind: 'overflow' | 'site';
+  kind: 'overflow' | 'site' | 'follow';
   token: string;
   digestDate: string;
   title: string;
@@ -4737,7 +4737,7 @@ export function listDigestRecipients(): DigestChannelTarget[] {
 export function insertDailyDigest(input: {
   userId: number;
   channelId: number;
-  kind: 'overflow' | 'site';
+  kind: 'overflow' | 'site' | 'follow';
   date: string;
   title: string;
   lines: string[];
@@ -4838,7 +4838,12 @@ export function listPendingDigests(limit = 30): PendingDigest[] {
     id: row.id,
     userId: row.user_id,
     channelId: row.channel_id,
-    kind: row.kind === 'site' ? 'site' : 'overflow',
+    kind:
+      row.kind === 'site'
+        ? 'site'
+        : row.kind === 'follow'
+          ? 'follow'
+          : 'overflow',
     token: row.token,
     digestDate: row.digest_date,
     title: row.title,
@@ -5123,6 +5128,56 @@ export function getSiteDigestStats(): SiteDigestStats {
   return { newCount, activeCount, topTags };
 }
 
+export interface FollowedDeal {
+  dealId: number;
+  title: string;
+  link: string;
+  tags: string[];
+}
+
+/**
+ * 今日 0 点到现在，每个用户因订阅命中而入队的优惠，按用户聚合。
+ * 同一条优惠命中同一用户的多个订阅时只保留一条（按 dealId 去重）。
+ */
+export function listTodayFollowedDeals(): Map<number, FollowedDeal[]> {
+  const rows = getDb()
+    .prepare(
+      `SELECT d.user_id, dl.id AS deal_id,
+              COALESCE(NULLIF(TRIM(dl.ai_title), ''), dl.title) AS title,
+              dl.link, dl.tags
+       FROM deliveries d
+       JOIN deals dl ON dl.id = d.deal_id
+       WHERE d.created_at >= ?
+         AND dl.dup_of IS NULL
+         AND (dl.expires_at IS NULL OR dl.expires_at > ?)
+       ORDER BY d.user_id ASC, dl.first_seen_at DESC, dl.id DESC`,
+    )
+    .all(todayStartIso(), new Date().toISOString()) as {
+    user_id: number;
+    deal_id: number;
+    title: string;
+    link: string;
+    tags: string | null;
+  }[];
+
+  const byUser = new Map<number, FollowedDeal[]>();
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const key = `${row.user_id}:${row.deal_id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const list = byUser.get(row.user_id) ?? [];
+    list.push({
+      dealId: row.deal_id,
+      title: row.title.trim(),
+      link: row.link,
+      tags: parseStoredTags(row.tags),
+    });
+    byUser.set(row.user_id, list);
+  }
+  return byUser;
+}
+
 export function listTodayDealsForDigest(limit = 40): SiteDigestDeal[] {
   const sources = visibleSourceIds();
   if (sources.length === 0) return [];
@@ -5155,11 +5210,16 @@ export function listTodayDealsForDigest(limit = 40): SiteDigestDeal[] {
   }));
 }
 
-export function getDigestLastRun(kind: 'overflow' | 'site'): string | null {
+export function getDigestLastRun(
+  kind: 'overflow' | 'site' | 'follow',
+): string | null {
   return getSetting(`digest:last:${kind}`);
 }
 
-export function setDigestLastRun(kind: 'overflow' | 'site', date: string): void {
+export function setDigestLastRun(
+  kind: 'overflow' | 'site' | 'follow',
+  date: string,
+): void {
   setSetting(`digest:last:${kind}`, date);
 }
 

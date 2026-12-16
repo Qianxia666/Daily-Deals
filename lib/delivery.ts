@@ -8,6 +8,7 @@ import {
   listPendingDeliveries,
   listPendingDigests,
   listTodayDealsForDigest,
+  listTodayFollowedDeals,
   markDeliveriesDigested,
   markDeliveriesSkipped,
   markDeliveriesSkippedByIds,
@@ -52,6 +53,7 @@ function sentButUnmarkedSet(): Set<number> {
 
 const DEFAULT_OVERFLOW_TIME = '20:30';
 const DEFAULT_SITE_TIME = '21:00';
+const DEFAULT_FOLLOW_TIME = '20:30';
 
 function shanghaiNow(): { date: string; time: string } {
   const shifted = new Date(Date.now() + 8 * 60 * 60 * 1000);
@@ -374,6 +376,51 @@ function formatMonthDay(date: string): string {
   return `${Number(month)}月${Number(day)}日`;
 }
 
+/**
+ * 生成个人关注汇总：今天 0 点到现在，命中该用户订阅的全部条目。
+ * 与 21:00 全站汇总的区别是内容只来自本人订阅，排序仍按热度递减。
+ */
+export async function runFollowDigest(date: string): Promise<void> {
+  if (!runtimeEnabled('DIGEST_FOLLOW_ENABLED')) return;
+
+  const followed = listTodayFollowedDeals();
+  if (followed.size === 0) return;
+
+  const limit = getRuntimeEnvNumber('DIGEST_FOLLOW_MAX_ITEMS', 20, 1, 50);
+  const heat = getDealHeatForDay(date);
+
+  for (const recipient of listDigestRecipients()) {
+    const deals = followed.get(recipient.userId);
+    if (!deals || deals.length === 0) continue;
+
+    const ranked = sortDealsByHeat(
+      deals,
+      (deal) => deal.dealId,
+      heat,
+    ).slice(0, limit);
+    if (ranked.length === 0) continue;
+
+    const items = ranked.map((deal) =>
+      toDigestItem(deal.dealId, deal.title, deal.link),
+    );
+    const lines = [
+      deals.length > ranked.length
+        ? `今天 0 点到现在命中你的订阅 ${deals.length} 条，仅展示前 ${ranked.length} 条`
+        : `今天 0 点到现在命中你的订阅 ${deals.length} 条`,
+    ];
+
+    insertDailyDigest({
+      userId: recipient.userId,
+      channelId: recipient.channelId,
+      kind: 'follow',
+      date,
+      title: `今日关注汇总 · ${formatMonthDay(date)}`,
+      lines,
+      items,
+    });
+  }
+}
+
 /** 生成 21:00 的全站优惠汇总。 */
 export async function runSiteDigest(date: string): Promise<void> {
   if (!runtimeEnabled('DIGEST_SITE_ENABLED')) return;
@@ -429,7 +476,7 @@ export async function deliverPendingDigests(): Promise<void> {
     const siteUrl = resolveSiteUrl(getSiteUrl());
     for (const digest of digests) {
       const shown =
-        digest.kind === 'site' ? digest.items.slice(0, 8) : digest.items.slice(0, 6);
+        digest.kind === 'overflow' ? digest.items.slice(0, 6) : digest.items.slice(0, 8);
       const remaining = digest.items.length - shown.length;
       const lines = [...digest.lines];
       if (remaining > 0) lines.push(`另有 ${remaining} 条，点击查看全部`);
@@ -438,9 +485,12 @@ export async function deliverPendingDigests(): Promise<void> {
         title: item.title,
         url: item.url,
       }));
-      const link = siteUrl
-        ? `${siteUrl}/digest/${digest.digestDate}`
-        : digest.items[0]?.url;
+      const link =
+        digest.kind === 'follow'
+          ? siteUrl
+          : siteUrl
+            ? `${siteUrl}/digest/${digest.digestDate}`
+            : digest.items[0]?.url;
 
       // 发送与「标记已发送」必须分开处理：发送成功后标记写库失败，
       // 不能落到下面的失败分支（那会把摘要改回待发送，下一轮重复推送同一份摘要）。
@@ -514,6 +564,24 @@ export async function deliverPendingDigests(): Promise<void> {
 /** 每分钟检查一次，到达配置时间后当天只执行一次。 */
 export async function runScheduledDigests(): Promise<void> {
   const { date, time } = shanghaiNow();
+
+  // 个人关注汇总先跑：它按今天的订阅命中记录生成，不依赖待投递队列的状态。
+  if (
+    time >= runtimeTime('DIGEST_FOLLOW_TIME', DEFAULT_FOLLOW_TIME) &&
+    getDigestLastRun('follow') !== date
+  ) {
+    try {
+      await runFollowDigest(date);
+    } catch (error) {
+      console.warn(
+        `[digest] 个人关注汇总失败：${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    } finally {
+      setDigestLastRun('follow', date);
+    }
+  }
 
   if (
     time >= runtimeTime('DIGEST_OVERFLOW_TIME', DEFAULT_OVERFLOW_TIME) &&

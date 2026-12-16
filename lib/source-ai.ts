@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { getRuntimeEnv } from './runtime-settings';
-import { readResponseText, request, fetchText } from './http';
-import { recordAiCall } from './ai-usage';
+import { fetchText } from './http';
+import { requestAiChat } from './ai-request';
 import { chatCompletionUrl } from './chat-endpoint';
 import { parseRssFeed } from './rss';
 import { decodeHtmlEntities } from './html-entities';
@@ -131,37 +131,22 @@ async function askJson(
   maxTokens = 1200,
 ): Promise<Record<string, unknown> | null> {
   try {
-    const startedAt = Date.now();
-    const response = await request(
+    const { response, body } = await requestAiChat(
+      '来源解析',
+      config.model,
       config.endpoint,
+      config.apiKey,
       {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${config.apiKey}`,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          model: config.model,
-          messages: [
-            { role: 'system', content: system },
-            { role: 'user', content: user },
-          ],
-          temperature: 0.1,
-          max_tokens: maxTokens,
-          response_format: { type: 'json_object' },
-        }),
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+        temperature: 0.1,
+        max_tokens: maxTokens,
+        response_format: { type: 'json_object' },
       },
       45_000,
     );
-    recordAiCall({
-      purpose: '来源解析',
-      model: config.model,
-      ok: response.ok,
-      ms: Date.now() - startedAt,
-      note: response.ok ? undefined : `HTTP ${response.status}`,
-    });
-    const body = await readResponseText(response);
     if (!response.ok) return null;
     const data = JSON.parse(body) as {
       choices?: { message?: { content?: string } }[];

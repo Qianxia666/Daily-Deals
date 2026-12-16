@@ -177,7 +177,7 @@ export function DealCard({
                 aria-label={bodyOpen ? '收起原文' : '展开原文'}
                 aria-expanded={bodyOpen}
                 onClick={() => setBodyOpen((open) => !open)}
-                className="-ml-2 flex min-h-11 cursor-pointer items-center gap-0.5 rounded-full px-2 text-caption font-medium text-slate-500 transition-colors hover:text-ink"
+                className="-ml-1.5 flex h-7 cursor-pointer items-center gap-0.5 rounded-full px-1.5 text-caption font-medium text-slate-500 transition-colors hover:text-ink"
               >
                 {bodyOpen ? '收起' : '展开全文'}
                 <ChevronDown
@@ -205,7 +205,7 @@ export function DealCard({
             aria-label={originalOpen ? '收起来源原文' : '查看来源原文'}
             aria-expanded={originalOpen}
             onClick={() => setOriginalOpen((open) => !open)}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-0.5 rounded-full bg-slate-100 px-3 text-caption font-medium leading-5 text-slate-600 transition-colors hover:bg-slate-200 hover:text-ink"
+            className="inline-flex h-8 cursor-pointer items-center gap-0.5 rounded-full bg-slate-100 px-2.5 text-[13px] font-medium leading-5 text-slate-600 transition-colors hover:bg-slate-200 hover:text-ink"
           >
             {originalOpen ? '收起原文' : '查看原文'}
             <ChevronDown
@@ -220,7 +220,7 @@ export function DealCard({
 
         {item.tags
           .filter((tag) => tag !== item.sourceName)
-          .slice(0, 3)
+          .slice(0, 2)
           .map((tag) =>
             onTagClick ? (
               <button
@@ -232,14 +232,14 @@ export function DealCard({
                   event.stopPropagation();
                   onTagClick(tag);
                 }}
-                className="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-slate-100 px-3 text-caption font-medium leading-5 text-slate-600 transition-colors hover:bg-slate-200 hover:text-ink"
+                className="inline-flex h-8 cursor-pointer items-center rounded-full bg-slate-100 px-2.5 text-[13px] font-medium leading-5 text-slate-600 transition-colors hover:bg-slate-200 hover:text-ink"
               >
                 {tag}
               </button>
             ) : (
               <span
                 key={tag}
-                className="inline-flex items-center rounded-full bg-slate-100 px-3 text-caption font-medium leading-5 text-slate-600"
+                className="inline-flex h-8 items-center rounded-full bg-slate-100 px-2.5 text-[13px] font-medium leading-5 text-slate-600"
               >
                 {tag}
               </span>

@@ -545,6 +545,7 @@ export function saveRuntimeSettings(
     if (
       (def.key === 'SITE_URL' ||
         def.key === 'LLM_BASE_URL' ||
+        def.key === 'LLM_FALLBACK_BASE_URL' ||
         def.key === 'OUTBOUND_PROXY' ||
         def.key === 'HTTPS_PROXY' ||
         def.key === 'HTTP_PROXY' ||
@@ -565,7 +566,9 @@ export function saveRuntimeSettings(
     }
 
     if (
-      (def.key === 'DIGEST_OVERFLOW_TIME' || def.key === 'DIGEST_SITE_TIME') &&
+      (def.key === 'DIGEST_OVERFLOW_TIME' ||
+        def.key === 'DIGEST_SITE_TIME' ||
+        def.key === 'DIGEST_FOLLOW_TIME') &&
       !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)
     ) {
       return `${def.label}格式应为 HH:mm`;

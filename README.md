@@ -278,7 +278,7 @@ SITE_URL=https://example.com
 | `BACKUP_ENABLED` / `BACKUP_KEEP` | `true` / `7` | 自动备份与保留份数 |
 | `OUTBOUND_PROXY` | 空 | 全局出站代理，如 `http://127.0.0.1:7890` |
 
-### 全部运行时配置（121 项）
+### 全部运行时配置（127 项）
 
 与后台「运行时配置」页面分组一致，全部可在后台修改。
 
@@ -397,6 +397,9 @@ SITE_URL=https://example.com
 | `LLM_BASE_URL` | （空） | OpenAI 兼容地址，需包含 /v1；留空则关闭 AI 改写。 |
 | `LLM_API_KEY` | （空） | 留空表示保持当前值不变。 |
 | `LLM_MODEL` | （空） | 例如 GLM-4-Flash-250414；留空则关闭 AI 改写。 |
+| `LLM_FALLBACK_MODEL` | （空） | 主模型调用失败（网络错误或非 2xx）时自动改用该模型重试一次；留空则关闭备用。 |
+| `LLM_FALLBACK_BASE_URL` | （空） | 备用模型所在服务商的 OpenAI 兼容地址；留空沿用主模型地址。 |
+| `LLM_FALLBACK_API_KEY` | （空） | 备用模型的 Key；留空沿用主模型 Key。留空表示保持当前值不变。 |
 | `LLM_MAX_ITEMS_PER_RUN` | `80` | 控制单轮 AI 改写耗时与成本。 |
 | `AI_SUMMARY_BATCH_SIZE` | `20` | 每次请求合并多少条一起生成，默认 20；建议 20–30，过大可能输出截断。 |
 | `AI_SUMMARY_RETRY_SIZE` | `10` | 一批里若有缺失条目，同一轮只再请求一次，最多补这么多条，默认 10。 |
@@ -460,6 +463,9 @@ SITE_URL=https://example.com
 | `ACCOUNT_DAILY_PUSH_LIMIT` | `20` | 每个用户每天最多收到多少条订阅推送，默认 20；超出后不再逐条推送，改为 20:30 的合并摘要，不会顺延到次日。 |
 | `DIGEST_OVERFLOW_ENABLED` | `true` | 达到每日推送上限后，把当天剩余条目合并成一条摘要推送；关闭后剩余条目不推送。 可选：true / false。 |
 | `DIGEST_OVERFLOW_TIME` | `20:30` | 每天什么时候发送超限合并摘要，默认 20:30，格式 HH:mm，按北京时间执行。 |
+| `DIGEST_FOLLOW_ENABLED` | `true` | 每天把 0 点到现在命中本人订阅的条目合并成一条个人关注汇总推送，不占用个人每日推送额度。 可选：true / false。 |
+| `DIGEST_FOLLOW_TIME` | `20:30` | 每天什么时候发送个人关注汇总，默认 20:30，格式 HH:mm，按北京时间执行；排在超限合并推送之前。 |
+| `DIGEST_FOLLOW_MAX_ITEMS` | `20` | 个人关注汇总最多列出多少条优惠，默认 20；超出部分提示点击查看全部。 |
 | `DIGEST_SITE_ENABLED` | `true` | 每天向所有有启用订阅和渠道的用户发送一次全站优惠汇总，不占用个人每日推送额度。 可选：true / false。 |
 | `DIGEST_SITE_TIME` | `21:00` | 每天什么时候发送全站优惠汇总，默认 21:00，格式 HH:mm，按北京时间执行。 |
 | `DIGEST_SITE_MAX_ITEMS` | `8` | 每日全站汇总最多列出多少条优惠，默认 8；其余通过详情页查看。 |
@@ -659,6 +665,7 @@ SITE_URL=https://example.com
 ### 节流与每日汇总
 
 - 每用户每天最多 `ACCOUNT_DAILY_PUSH_LIMIT`（20）条；超出后不再逐条发送，而是在 `DIGEST_OVERFLOW_TIME`（默认 20:30）合并为一条摘要（`DIGEST_OVERFLOW_ENABLED`）。
+- 个人关注汇总由 `DIGEST_FOLLOW_ENABLED` / `DIGEST_FOLLOW_TIME`（默认 20:30）/ `DIGEST_FOLLOW_MAX_ITEMS` 控制：把当天 0 点到现在命中该用户订阅的条目按热度合并成一条，不占个人额度。
 - 全站每日汇总由 `DIGEST_SITE_ENABLED` / `DIGEST_SITE_TIME`（21:00）/ `DIGEST_SITE_MAX_ITEMS` 控制，不占个人额度；历史汇总页 `/digest/{YYYY-MM-DD}`。
 - **排序统一按热度递减**：①当天命中订阅人数 → ②品类热度 → ③入库时间 → ④id。全站汇总另用 `DIGEST_SITE_MAX_PER_TAG`（默认 2）限制单品类条数，避免刷屏。
 
@@ -843,7 +850,7 @@ lib/
   alerts.ts                 来源连续失败告警
   backup.ts                 SQLite 自动备份
   rate-limit.ts             IP 限流（可选信任反代头）
-  runtime-settings.ts       121 项运行时配置与三级优先读取
+  runtime-settings.ts       127 项运行时配置与三级优先读取
   admin.ts / auth.ts        后台与前台登录态
 middleware.ts               每请求 CSP nonce 与安全响应头
 scripts/screenshots.mjs     重新生成 README 截图
