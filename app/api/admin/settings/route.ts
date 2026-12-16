@@ -5,6 +5,7 @@ import {
   getSource,
   listSources,
   markRecentDealsForRetag,
+  retainPromotedTags,
   saveAnnouncement,
   saveSourceSettings,
   type SourceSettingsInput,
@@ -13,6 +14,7 @@ import {
   getAdminPayload,
   getRuntimeBool,
   getRuntimeEnvNumber,
+  getSavedTagVocabulary,
   saveRuntimeSettings,
 } from '@/lib/runtime-settings';
 import { startTagBackfill } from '@/lib/llm';
@@ -179,6 +181,16 @@ export async function POST(request: NextRequest) {
     // 词表变了就把最近一批条目标记为待重标：新加的品类词才会逐渐有内容，
     // 否则主页「猜你喜欢」里新词永远是 0 条，看起来像没更新。
     const nextVocabulary = (getRuntimeEnvRaw('AI_TAG_VOCABULARY') ?? '').trim();
+
+    // 词表以管理员这次提交的为准：不在其中的转正标签一并移除，
+    // 否则旧词会被合并回来，看起来像「词表改不过来」。
+    if (nextVocabulary !== previousVocabulary) {
+      const dropped = retainPromotedTags(getSavedTagVocabulary());
+      if (dropped > 0) {
+        console.log(`[tags] 词表已更新，移除 ${dropped} 个不在新词表里的转正标签`);
+      }
+    }
+
     if (
       nextVocabulary !== previousVocabulary &&
       getRuntimeBool('AI_TAGS_RETAG_ON_VOCAB_CHANGE', true)

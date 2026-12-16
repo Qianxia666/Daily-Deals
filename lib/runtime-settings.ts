@@ -272,14 +272,29 @@ export function getAiSearchRewriteOnEmptyRerank(): boolean {
   return getRuntimeBool('SEARCH_REWRITE_ON_EMPTY_RERANK', true);
 }
 
+function parseVocabulary(source: string): string[] {
+  return source
+    .split(/[\n,，、;；]+/)
+    .map((tag) => tag.trim())
+    .filter((tag) => tag.length >= TAG_MIN_LENGTH && tag.length <= TAG_MAX_LENGTH);
+}
+
+/**
+ * 后台保存的词表原文（不含转正标签）。
+ * 保存词表时用它判断「用户填的词」是哪些，并把不在其中的转正标签清掉，
+ * 保证后台词表填什么就是什么。
+ */
+export function getSavedTagVocabulary(): string[] {
+  const raw = getRuntimeEnv('AI_TAG_VOCABULARY', '').trim();
+  if (!raw) return [];
+  return [...new Set(parseVocabulary(raw))];
+}
+
 /** 受控品类标签词表：支持换行、中英文逗号、顿号分隔。 */
 export function getAiTagVocabulary(): string[] {
   const raw = getRuntimeEnv('AI_TAG_VOCABULARY', '').trim();
   const source = raw || DEFAULT_TAG_VOCABULARY.join('\n');
-  const tags = source
-    .split(/[\n,，、;；]+/)
-    .map((tag) => tag.trim())
-    .filter((tag) => tag.length >= TAG_MIN_LENGTH && tag.length <= TAG_MAX_LENGTH);
+  const tags = parseVocabulary(source);
 
   return [...new Set([...tags, ...getPromotedTags()])].slice(0, TAG_VOCABULARY_MAX);
 }

@@ -152,24 +152,44 @@ export function PreferenceDialog({
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {filtered.map((option) => {
                 const active = selected.includes(option.tag);
+                // 还没有内容的品类可以看得到，但不能选：选了只会得到空列表。
+                const empty = option.count === 0 && !active;
                 return (
                   <button
                     key={option.tag}
                     type="button"
                     aria-pressed={active}
+                    aria-disabled={empty || undefined}
+                    disabled={empty}
+                    title={empty ? '这个品类还没有内容，先看看别的' : undefined}
                     onClick={() => toggle(option.tag)}
                     className={cn(
-                      'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 text-left text-sm font-medium transition-colors duration-200',
-                      active
-                        ? 'bg-ink text-paper'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-ink',
+                      'flex min-h-11 items-center justify-between gap-2 rounded-xl px-3.5 text-left text-sm font-medium transition-colors duration-200',
+                      empty
+                        ? 'cursor-not-allowed bg-slate-50 text-slate-400'
+                        : 'cursor-pointer',
+                      !empty &&
+                        (active
+                          ? 'bg-ink text-paper'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-ink'),
                     )}
                   >
-                    <span className="truncate">{option.tag}</span>
+                    <span className="truncate">
+                      {option.tag}
+                      {empty && (
+                        <span className="ml-1.5 text-[11px] font-normal text-slate-400">
+                          暂无内容
+                        </span>
+                      )}
+                    </span>
                     <span
                       className={cn(
                         'shrink-0 text-caption tabular-nums',
-                        active ? 'text-paper/70' : 'text-slate-600',
+                        empty
+                          ? 'text-slate-400'
+                          : active
+                            ? 'text-paper/70'
+                            : 'text-slate-600',
                       )}
                     >
                       {option.count}

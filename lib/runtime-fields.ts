@@ -249,9 +249,9 @@ export const FIELDS: RuntimeFieldDef[] = [
     label: '改词表后自动重打标签',
     group: 'AI 改写与搜索',
     description:
-      '保存「AI 标签词表」后，自动挑最近的一批优惠重新打标签，让新加的品类词尽快有内容。关闭后词表照样立即生效（主页可见），只是条数要等手动补标。',
+      '默认关闭：保存词表只影响之后新入库的优惠，存量条目的旧标签保持不动。开启后保存词表会自动挑最近一批优惠重新打标（会覆盖这批条目的旧标签）。',
     type: 'select',
-    defaultValue: 'true',
+    defaultValue: 'false',
     options: [
       { value: 'true', label: '开启' },
       { value: 'false', label: '关闭' },

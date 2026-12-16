@@ -2768,6 +2768,20 @@ export function getTagCandidates(limit = 100): TagCandidate[] {
 }
 
 /** 一键转正：加入正式词表，并把存量条目里的提议标签提升为核心标签。 */
+/**
+ * 让转正标签与后台词表保持一致：不在给定词表里的转正标签一律移除。
+ * 返回被移除的条数，便于日志核对。管理员手动填写的词表即为最终列表。
+ */
+export function retainPromotedTags(allowed: string[]): number {
+  const db = getDb();
+  const promoted = readPromotedTags(db);
+  const keep = new Set(allowed);
+  const next = promoted.filter((tag) => keep.has(tag));
+  if (next.length === promoted.length) return 0;
+  setSetting('ai:promoted_tags', JSON.stringify(next));
+  return promoted.length - next.length;
+}
+
 export function promoteTag(tag: string): void {
   const db = getDb();
   const promoted = readPromotedTags(db);
