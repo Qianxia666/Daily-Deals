@@ -468,7 +468,7 @@ SITE_URL=https://example.com
 | `DIGEST_OVERFLOW_TIME` | `20:30` | 每天什么时候发送超限合并摘要，默认 20:30，格式 HH:mm，按北京时间执行。 |
 | `DIGEST_FOLLOW_ENABLED` | `true` | 每天把 0 点到现在命中本人订阅的条目合并成一条个人关注汇总推送，不占用个人每日推送额度。 可选：true / false。 |
 | `DIGEST_FOLLOW_TIME` | `20:30` | 每天什么时候发送个人关注汇总，默认 20:30，格式 HH:mm，按北京时间执行；排在超限合并推送之前。 |
-| `DIGEST_FOLLOW_MAX_ITEMS` | `20` | 个人关注汇总最多列出多少条优惠，默认 20；超出部分提示点击查看全部。 |
+| `DIGEST_FOLLOW_MAX_ITEMS` | `5` | 推送消息里最多列出多少条，默认 5；完整列表在消息链接的网页（`/d/{token}`）里展示全部条目。 |
 | `DIGEST_SITE_ENABLED` | `true` | 每天向所有有启用订阅和渠道的用户发送一次全站优惠汇总，不占用个人每日推送额度。 可选：true / false。 |
 | `DIGEST_SITE_TIME` | `21:00` | 每天什么时候发送全站优惠汇总，默认 21:00，格式 HH:mm，按北京时间执行。 |
 | `DIGEST_SITE_MAX_ITEMS` | `8` | 每日全站汇总最多列出多少条优惠，默认 8；其余通过详情页查看。 |
@@ -668,7 +668,7 @@ SITE_URL=https://example.com
 ### 节流与每日汇总
 
 - 每用户每天最多 `ACCOUNT_DAILY_PUSH_LIMIT`（20）条；超出后不再逐条发送，而是在 `DIGEST_OVERFLOW_TIME`（默认 20:30）合并为一条摘要（`DIGEST_OVERFLOW_ENABLED`）。
-- 个人关注汇总由 `DIGEST_FOLLOW_ENABLED` / `DIGEST_FOLLOW_TIME`（默认 20:30）/ `DIGEST_FOLLOW_MAX_ITEMS` 控制：把当天 0 点到现在命中该用户订阅的条目按热度合并成一条，不占个人额度。
+- 个人关注汇总由 `DIGEST_FOLLOW_ENABLED` / `DIGEST_FOLLOW_TIME`（默认 20:30）/ `DIGEST_FOLLOW_MAX_ITEMS`（消息里列几条，默认 5）控制：把当天 0 点到现在命中该用户订阅的条目按热度合并成一条，不占个人额度；完整列表在消息链接的 `/d/{token}` 网页里展示。
 - 全站每日汇总由 `DIGEST_SITE_ENABLED` / `DIGEST_SITE_TIME`（21:00）/ `DIGEST_SITE_MAX_ITEMS` 控制，不占个人额度；历史汇总页 `/digest/{YYYY-MM-DD}`。
 - **排序统一按热度递减**：①当天命中订阅人数 → ②品类热度 → ③入库时间 → ④id。全站汇总另用 `DIGEST_SITE_MAX_PER_TAG`（默认 2）限制单品类条数，避免刷屏。
 

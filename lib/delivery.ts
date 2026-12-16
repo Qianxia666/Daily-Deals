@@ -378,7 +378,7 @@ function formatMonthDay(date: string): string {
 
 /**
  * 生成个人关注汇总：今天 0 点到现在，命中该用户订阅的全部条目。
- * 与 21:00 全站汇总的区别是内容只来自本人订阅，排序仍按热度递减。
+ * 摘要里存全量条目，推送消息只列前几条并给出网页链接（/d/{token}）。
  */
 export async function runFollowDigest(date: string): Promise<void> {
   if (!runtimeEnabled('DIGEST_FOLLOW_ENABLED')) return;
@@ -386,28 +386,17 @@ export async function runFollowDigest(date: string): Promise<void> {
   const followed = listTodayFollowedDeals();
   if (followed.size === 0) return;
 
-  const limit = getRuntimeEnvNumber('DIGEST_FOLLOW_MAX_ITEMS', 20, 1, 50);
   const heat = getDealHeatForDay(date);
 
   for (const recipient of listDigestRecipients()) {
     const deals = followed.get(recipient.userId);
     if (!deals || deals.length === 0) continue;
 
-    const ranked = sortDealsByHeat(
-      deals,
-      (deal) => deal.dealId,
-      heat,
-    ).slice(0, limit);
-    if (ranked.length === 0) continue;
+    const ranked = sortDealsByHeat(deals, (deal) => deal.dealId, heat);
 
     const items = ranked.map((deal) =>
       toDigestItem(deal.dealId, deal.title, deal.link),
     );
-    const lines = [
-      deals.length > ranked.length
-        ? `今天 0 点到现在命中你的订阅 ${deals.length} 条，仅展示前 ${ranked.length} 条`
-        : `今天 0 点到现在命中你的订阅 ${deals.length} 条`,
-    ];
 
     insertDailyDigest({
       userId: recipient.userId,
@@ -415,7 +404,7 @@ export async function runFollowDigest(date: string): Promise<void> {
       kind: 'follow',
       date,
       title: `今日关注汇总 · ${formatMonthDay(date)}`,
-      lines,
+      lines: [`今天 0 点到现在命中你的订阅 ${items.length} 条`],
       items,
     });
   }
@@ -475,25 +464,39 @@ export async function deliverPendingDigests(): Promise<void> {
     // 同上：非法站点地址按「未配置」处理，链接回落到首条优惠本身。
     const siteUrl = resolveSiteUrl(getSiteUrl());
     for (const digest of digests) {
-      // 个人关注汇总本身就是「今天命中订阅的全部条目」，不再二次截断。
+      // 个人关注汇总：摘要里存全量条目，消息里只列前几条，其余引导到网页看全部。
+      const followInline = getRuntimeEnvNumber(
+        'DIGEST_FOLLOW_MAX_ITEMS',
+        5,
+        1,
+        20,
+      );
       const shown =
         digest.kind === 'overflow'
           ? digest.items.slice(0, 6)
           : digest.kind === 'site'
             ? digest.items.slice(0, 8)
-            : digest.items;
+            : digest.items.slice(0, followInline);
       const remaining = digest.items.length - shown.length;
       const lines = [...digest.lines];
-      if (remaining > 0) lines.push(`另有 ${remaining} 条，点击查看全部`);
+      if (remaining > 0) {
+        lines.push(
+          digest.kind === 'follow'
+            ? `另有 ${remaining} 条，点开网页查看全部`
+            : `另有 ${remaining} 条，点击查看全部`,
+        );
+      }
 
       const items: NotifyItem[] = shown.map((item) => ({
         title: item.title,
         url: item.url,
       }));
-      // 个人关注汇总没有独立的落地页，链接到首页；其余两种情况退回当条优惠。
+      // 个人关注汇总按 token 打开明细页（/d/{token}），全站汇总仍走 /digest/{date}。
       const link =
         digest.kind === 'follow'
-          ? siteUrl || digest.items[0]?.url
+          ? siteUrl
+            ? `${siteUrl}/d/${digest.token}`
+            : digest.items[0]?.url
           : siteUrl
             ? `${siteUrl}/digest/${digest.digestDate}`
             : digest.items[0]?.url;

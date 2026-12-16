@@ -1147,14 +1147,14 @@ export const FIELDS: RuntimeFieldDef[] = [
   },
   {
     key: 'DIGEST_FOLLOW_MAX_ITEMS',
-    label: '个人关注汇总条数',
+    label: '个人汇总消息条数',
     group: '用户与订阅',
     description:
-      '个人汇总最多列出多少条命中订阅的优惠，默认 20；超出部分提示点击查看全部。',
+      '推送消息里最多列出多少条，默认 5；完整列表在消息链接的网页里展示全部条目。',
     type: 'number',
-    defaultValue: '20',
+    defaultValue: '5',
     min: 1,
-    max: 50,
+    max: 20,
   },
   {
     key: 'DIGEST_SITE_ENABLED',

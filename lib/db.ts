@@ -4753,6 +4753,60 @@ export function listDigestRecipients(): DigestChannelTarget[] {
   }));
 }
 
+export interface DigestByToken {
+  token: string;
+  kind: 'overflow' | 'site' | 'follow';
+  digestDate: string;
+  title: string;
+  lines: string[];
+  items: DigestItem[];
+  itemCount: number;
+  createdAt: string;
+}
+
+/**
+ * 按 token 读取一份摘要（给推送里的网页链接用）。
+ * token 是 24 位十六进制随机串，无法枚举；非法格式直接返回 null。
+ */
+export function getDigestByToken(token: string): DigestByToken | null {
+  if (!/^[0-9a-f]{24}$/i.test(token)) return null;
+
+  const row = getDb()
+    .prepare(
+      `SELECT token, kind, digest_date, title, lines, items, item_count, created_at
+       FROM daily_digests WHERE token = ?`,
+    )
+    .get(token) as
+    | {
+        token: string;
+        kind: string;
+        digest_date: string;
+        title: string;
+        lines: string;
+        items: string;
+        item_count: number;
+        created_at: string;
+      }
+    | undefined;
+
+  if (!row) return null;
+  return {
+    token: row.token,
+    kind:
+      row.kind === 'site'
+        ? 'site'
+        : row.kind === 'follow'
+          ? 'follow'
+          : 'overflow',
+    digestDate: row.digest_date,
+    title: row.title,
+    lines: parseDigestLines(row.lines),
+    items: parseDigestItems(row.items),
+    itemCount: row.item_count,
+    createdAt: row.created_at,
+  };
+}
+
 export function insertDailyDigest(input: {
   userId: number;
   channelId: number;

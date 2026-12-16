@@ -12,7 +12,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/admin', '/api/'],
+        disallow: ['/admin', '/api/', '/d/'],
       },
     ],
     // 未配置站点公开地址时省略 sitemap/host，避免回显请求 Host。
