@@ -47,6 +47,13 @@ export function getRuntimeEnv(key: string, fallback = ''): string {
   return raw === null ? fallback : raw;
 }
 
+/** 是否信任反向代理传来的 X-Forwarded-* 头；后台配置优先，其次 .env。 */
+export function isTrustProxyEnabled(): boolean {
+  return ['1', 'true', 'yes', 'on'].includes(
+    (getRuntimeEnv('TRUST_PROXY') ?? '').trim().toLowerCase(),
+  );
+}
+
 /** 读取布尔型开关：0/false/no/off/disabled 均视为关闭，其余视为开启。 */
 export function getRuntimeBool(key: string, fallback = true): boolean {
   const raw = getRuntimeEnvRaw(key);

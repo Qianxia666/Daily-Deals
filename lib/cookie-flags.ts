@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { getRuntimeEnvRaw } from './runtime-settings';
 
 /**
  * 判断写 Cookie 时是否附加 Secure 属性。
@@ -14,7 +15,7 @@ import type { NextRequest } from 'next/server';
  *   - 未设置        → 按请求判断
  */
 export function resolveCookieSecure(request: NextRequest): boolean {
-  const override = (process.env.COOKIE_SECURE ?? '').trim().toLowerCase();
+  const override = (getRuntimeEnvRaw('COOKIE_SECURE') ?? '').trim().toLowerCase();
   if (override === '1' || override === 'true') return true;
   if (override === '0' || override === 'false') return false;
 

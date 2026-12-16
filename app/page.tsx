@@ -57,18 +57,6 @@ export default async function HomePage() {
               </div>
             </>
           ) : null}
-          <p className="mt-8 text-caption text-slate-500">
-            只展示真实抓取到的优惠，不生成示例数据。
-            <a
-              href="https://github.com/Qianxia666/Daily-Deals"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ml-2 text-ink underline-offset-4 hover:underline"
-            >
-              GitHub 仓库 ↗
-              <span className="sr-only">（在新窗口打开）</span>
-            </a>
-          </p>
         </div>
       </footer>
     </>

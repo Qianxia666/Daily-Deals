@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { NextRequest } from 'next/server';
+import { isTrustProxyEnabled } from './runtime-settings';
 
 interface Bucket {
   count: number;
@@ -34,7 +35,7 @@ function enforceCapacity(): void {
  * 避免攻击者通过轮换 X-Forwarded-For 绕过限流。
  */
 export function getClientIp(request: NextRequest): string {
-  if (process.env.TRUST_PROXY === '1') {
+  if (isTrustProxyEnabled()) {
     const forwarded = request.headers.get('x-forwarded-for');
     if (forwarded) {
       // 取最右侧地址：由可信反代追加，而不是客户端可伪造的最左值。

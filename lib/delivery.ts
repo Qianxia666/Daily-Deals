@@ -475,8 +475,13 @@ export async function deliverPendingDigests(): Promise<void> {
     // 同上：非法站点地址按「未配置」处理，链接回落到首条优惠本身。
     const siteUrl = resolveSiteUrl(getSiteUrl());
     for (const digest of digests) {
+      // 个人关注汇总本身就是「今天命中订阅的全部条目」，不再二次截断。
       const shown =
-        digest.kind === 'overflow' ? digest.items.slice(0, 6) : digest.items.slice(0, 8);
+        digest.kind === 'overflow'
+          ? digest.items.slice(0, 6)
+          : digest.kind === 'site'
+            ? digest.items.slice(0, 8)
+            : digest.items;
       const remaining = digest.items.length - shown.length;
       const lines = [...digest.lines];
       if (remaining > 0) lines.push(`另有 ${remaining} 条，点击查看全部`);
@@ -485,9 +490,10 @@ export async function deliverPendingDigests(): Promise<void> {
         title: item.title,
         url: item.url,
       }));
+      // 个人关注汇总没有独立的落地页，链接到首页；其余两种情况退回当条优惠。
       const link =
         digest.kind === 'follow'
-          ? siteUrl
+          ? siteUrl || digest.items[0]?.url
           : siteUrl
             ? `${siteUrl}/digest/${digest.digestDate}`
             : digest.items[0]?.url;

@@ -13,6 +13,7 @@ import {
   getRegistrationOpen,
   getRuntimeBool,
   getRuntimeEnvNumber,
+  isTrustProxyEnabled,
 } from '@/lib/runtime-settings';
 
 export const dynamic = 'force-dynamic';
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
       1,
       60,
     );
-    if (process.env.TRUST_PROXY !== '1') {
+    if (!isTrustProxyEnabled()) {
       const global = checkRateLimit('login:global', 60);
       if (!global.ok) {
         return NextResponse.json(

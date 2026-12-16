@@ -68,7 +68,9 @@ export function isPrivateIp(ip: string): boolean {
 }
 
 function allowPrivateFetch(): boolean {
-  return process.env.ALLOW_PRIVATE_FETCH === '1';
+  return ['1', 'true', 'yes', 'on'].includes(
+    (getRuntimeEnvRaw('ALLOW_PRIVATE_FETCH') ?? '').trim().toLowerCase(),
+  );
 }
 
 /**

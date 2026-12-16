@@ -801,6 +801,32 @@ export const FIELDS: RuntimeFieldDef[] = [
     max: 1440,
   },
   {
+    key: 'TRUST_PROXY',
+    label: '信任反向代理头',
+    group: '网络',
+    description:
+      '放在 Nginx / Cloudflare 后面时开启，取 X-Forwarded-For 作为客户端 IP；直连暴露时关闭以免伪造 IP。',
+    type: 'select',
+    defaultValue: 'false',
+    options: [
+      { value: 'false', label: '关闭' },
+      { value: 'true', label: '开启' },
+    ],
+  },
+  {
+    key: 'ALLOW_PRIVATE_FETCH',
+    label: '允许抓取内网地址',
+    group: '网络',
+    description:
+      '默认关闭：拒绝抓取本机与内网地址，避免 SSRF。只有来源确实在内网时才开启。',
+    type: 'select',
+    defaultValue: 'false',
+    options: [
+      { value: 'false', label: '关闭' },
+      { value: 'true', label: '开启' },
+    ],
+  },
+  {
     key: 'OUTBOUND_PROXY',
     label: '出站代理',
     group: '网络',
@@ -1086,6 +1112,16 @@ export const FIELDS: RuntimeFieldDef[] = [
       '每天什么时候发送超限合并摘要，默认 20:30，格式 HH:mm，按北京时间执行。',
     type: 'text',
     defaultValue: '20:30',
+  },
+  {
+    key: 'SESSION_TTL_DAYS',
+    label: '登录状态有效期（天）',
+    group: '用户与订阅',
+    description: '普通用户登录后多久需要重新登录，默认 7 天，范围 1–30。',
+    type: 'number',
+    defaultValue: '7',
+    min: 1,
+    max: 30,
   },
   {
     key: 'DIGEST_FOLLOW_ENABLED',

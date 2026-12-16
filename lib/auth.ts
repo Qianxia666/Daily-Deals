@@ -16,6 +16,7 @@ import {
   readSessionToken,
   writeAuthCookie,
 } from './cookies';
+import { getRuntimeEnvNumber } from './runtime-settings';
 import type { AccountUser } from './types';
 
 const scryptAsync = promisify(scrypt);
@@ -28,10 +29,9 @@ const scryptAsync = promisify(scrypt);
 export { SESSION_COOKIE };
 
 /** 会话有效期（天）。默认 7 天，可用 SESSION_TTL_DAYS 覆盖，上限 30 天。 */
+/** 会话有效期（天）：后台配置优先，其次 .env，最后默认 7 天。 */
 function sessionDays(): number {
-  const raw = Number(process.env.SESSION_TTL_DAYS ?? '');
-  if (!Number.isFinite(raw) || raw < 1) return 7;
-  return Math.min(Math.floor(raw), 30);
+  return getRuntimeEnvNumber('SESSION_TTL_DAYS', 7, 1, 30);
 }
 
 export function normalizeEmail(value: string): string {

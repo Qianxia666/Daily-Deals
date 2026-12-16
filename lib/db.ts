@@ -668,12 +668,31 @@ function ensureSources(db: Database.Database): void {
     .all() as { source: string; sort_order: number; hidden: number }[];
   const legacy = new Map(legacyRows.map((row) => [row.source, row]));
 
-  // 旧版删除内置来源时只写了墓碑；这里补成 state='removed' 的真实记录，便于后台恢复。
+  // 旧版删除内置来源时只写了墓碑；这里把墓碑对应的内置来源直接跳过，不再种回。
   const tombstones = new Set(
     (
       db.prepare('SELECT id FROM removed_sources').all() as { id: string }[]
     ).map((row) => row.id),
   );
+
+  // 旧版删除是软删除（state='removed'）：现在删除即真删，启动时一次性清掉这些残留，
+  // 内置来源补一条墓碑，避免下面重新种回。管理员要恢复时重新添加同名来源即可。
+  const legacyRemoved = db
+    .prepare("SELECT id, builtin FROM sources WHERE state = 'removed'")
+    .all() as { id: string; builtin: number }[];
+  const dropRemoved = db.transaction(() => {
+    for (const row of legacyRemoved) {
+      if (row.builtin === 1) {
+        db.prepare(
+          'INSERT OR REPLACE INTO removed_sources (id, removed_at) VALUES (?, ?)',
+        ).run(row.id, new Date().toISOString());
+        tombstones.add(row.id);
+      }
+      db.prepare('DELETE FROM sources WHERE id = ?').run(row.id);
+      existing.delete(row.id);
+    }
+  });
+  dropRemoved();
 
   let maxOrder = existingRows.reduce(
     (max, row) => Math.max(max, row.sort_order),
@@ -691,6 +710,8 @@ function ensureSources(db: Database.Database): void {
   const seed = db.transaction(() => {
     for (const source of BUILTIN_SOURCES) {
       if (existing.has(source.id)) continue;
+      // 已被管理员删除的内置来源：保持删除状态，不重新种回。
+      if (tombstones.has(source.id)) continue;
 
       const old = legacy.get(source.id);
       let order: number;
@@ -702,11 +723,7 @@ function ensureSources(db: Database.Database): void {
       }
       maxOrder = Math.max(maxOrder, order);
 
-      const state: SourceState = tombstones.has(source.id)
-        ? 'removed'
-        : old?.hidden
-          ? 'paused'
-          : 'active';
+      const state: SourceState = old?.hidden ? 'paused' : 'active';
 
       insert.run(
         source.id,
@@ -719,9 +736,6 @@ function ensureSources(db: Database.Database): void {
         now,
       );
     }
-
-    // 墓碑已经转成真实记录，清空旧表避免之后重复参与判断。
-    db.prepare('DELETE FROM removed_sources').run();
   });
 
   seed();
@@ -855,7 +869,11 @@ export function createSource(input: NewSourceInput): StoredSource | null {
   return getSource(input.id);
 }
 
-/** 移除来源：软删除，保留定义以便恢复；同时清空已入库条目与抓取状态。 */
+/**
+ * 删除来源：真删除。
+ * 连同已入库条目、投递/匹配记录、抓取状态一起清掉，后台列表里立即消失。
+ * 内置来源额外写一条墓碑，避免下次启动被 ensureSources 重新种回。
+ */
 export function deleteSource(id: string): boolean {
   const db = getDb();
   const source = getSource(id);
@@ -869,11 +887,12 @@ export function deleteSource(id: string): boolean {
     ).run(id);
     db.prepare('DELETE FROM deals WHERE source = ?').run(id);
     db.prepare('DELETE FROM source_status WHERE source = ?').run(id);
-    db.prepare('UPDATE sources SET state = ?, updated_at = ? WHERE id = ?').run(
-      'removed',
-      new Date().toISOString(),
-      id,
-    );
+    db.prepare('DELETE FROM sources WHERE id = ?').run(id);
+    if (source.builtin) {
+      db.prepare(
+        'INSERT OR REPLACE INTO removed_sources (id, removed_at) VALUES (?, ?)',
+      ).run(id, new Date().toISOString());
+    }
   });
 
   remove();

@@ -7,6 +7,7 @@ import {
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import {
   getRuntimeBool,
+  isTrustProxyEnabled,
   getRuntimeEnvNumber,
 } from '@/lib/runtime-settings';
 import { authCookieSecureFor, writeAuthCookie } from '@/lib/cookies';
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
       1,
       60,
     );
-    if (process.env.TRUST_PROXY !== '1') {
+    if (!isTrustProxyEnabled()) {
       const global = checkRateLimit('admin-login:global', 30);
       if (!global.ok) {
         return NextResponse.json(

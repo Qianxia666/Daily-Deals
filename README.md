@@ -278,7 +278,7 @@ SITE_URL=https://example.com
 | `BACKUP_ENABLED` / `BACKUP_KEEP` | `true` / `7` | 自动备份与保留份数 |
 | `OUTBOUND_PROXY` | 空 | 全局出站代理，如 `http://127.0.0.1:7890` |
 
-### 全部运行时配置（127 项）
+### 全部运行时配置（130 项）
 
 与后台「运行时配置」页面分组一致，全部可在后台修改。
 
@@ -332,6 +332,8 @@ SITE_URL=https://example.com
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
+| `TRUST_PROXY` | `false` | 放在 Nginx / Cloudflare 后面时开启，取 X-Forwarded-For 作为客户端 IP；直连暴露时关闭以免伪造 IP。 |
+| `ALLOW_PRIVATE_FETCH` | `false` | 默认关闭：拒绝抓取本机与内网地址，避免 SSRF。只有来源确实在内网时才开启。 |
 | `OUTBOUND_PROXY` | （空） | 例如 http://127.0.0.1:7890。直连失败时可在此配置代理，保存后下一次抓取生效。已启用 Resin 时，标记为走代理的来源优先使用 Resin。 |
 | `HTTPS_PROXY` | （空） | 未填写「出站代理」时使用，优先级高于 HTTP 代理；例如 http://127.0.0.1:7890。 |
 | `HTTP_PROXY` | （空） | 前两项都为空时的兜底代理，例如 http://127.0.0.1:7890。 |
@@ -461,6 +463,7 @@ SITE_URL=https://example.com
 | `ACCOUNT_MAX_SUBSCRIPTIONS` | `20` | 每个用户最多可创建多少个关键词订阅，默认 20。 |
 | `ACCOUNT_MAX_CHANNELS_PER_KIND` | `2` | 每个用户每种推送渠道最多绑定几个机器人，默认 2。 |
 | `ACCOUNT_DAILY_PUSH_LIMIT` | `20` | 每个用户每天最多收到多少条订阅推送，默认 20；超出后不再逐条推送，改为 20:30 的合并摘要，不会顺延到次日。 |
+| `SESSION_TTL_DAYS` | `7` | 普通用户登录后多久需要重新登录，默认 7 天，范围 1–30。 |
 | `DIGEST_OVERFLOW_ENABLED` | `true` | 达到每日推送上限后，把当天剩余条目合并成一条摘要推送；关闭后剩余条目不推送。 可选：true / false。 |
 | `DIGEST_OVERFLOW_TIME` | `20:30` | 每天什么时候发送超限合并摘要，默认 20:30，格式 HH:mm，按北京时间执行。 |
 | `DIGEST_FOLLOW_ENABLED` | `true` | 每天把 0 点到现在命中本人订阅的条目合并成一条个人关注汇总推送，不占用个人每日推送额度。 可选：true / false。 |
@@ -850,7 +853,7 @@ lib/
   alerts.ts                 来源连续失败告警
   backup.ts                 SQLite 自动备份
   rate-limit.ts             IP 限流（可选信任反代头）
-  runtime-settings.ts       127 项运行时配置与三级优先读取
+  runtime-settings.ts       130 项运行时配置与三级优先读取
   admin.ts / auth.ts        后台与前台登录态
 middleware.ts               每请求 CSP nonce 与安全响应头
 scripts/screenshots.mjs     重新生成 README 截图
