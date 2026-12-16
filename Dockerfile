@@ -12,7 +12,7 @@ ARG NPM_REGISTRY=https://registry.npmjs.org
 # TODO(pin): 需联网固定 digest —— 本机到 auth.docker.io / registry-1.docker.io
 # 全部超时，无法取得 node:22-alpine 的真实 sha256，未验证，禁止编造。
 # 网络可用后应改为：node:22-alpine@sha256:<real-digest>
-FROM node:22-alpine AS deps
+FROM node:25-alpine AS deps
 ARG APK_MIRROR
 ARG NPM_REGISTRY
 WORKDIR /app
@@ -24,7 +24,7 @@ RUN npm config set registry "${NPM_REGISTRY}" \
     && npm ci --no-audit --no-fund
 
 # TODO(pin): 需联网固定 digest（同上，未验证）
-FROM node:22-alpine AS builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
@@ -42,7 +42,7 @@ COPY public ./public
 RUN npm run build
 
 # TODO(pin): 需联网固定 digest（同上，未验证）
-FROM node:22-alpine AS runner
+FROM node:25-alpine AS runner
 ARG APK_MIRROR
 WORKDIR /app
 
